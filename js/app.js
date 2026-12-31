@@ -831,6 +831,11 @@ function startBattle(playerName, foeName) {
   startMusic();
   document.getElementById("btn-music").textContent = "Music: ON";
 
+  // Attempt landscape lock on supported mobile browsers
+  if (screen.orientation && screen.orientation.lock) {
+    screen.orientation.lock("landscape").catch(() => {});
+  }
+
   // 1 in 10 shiny chance for each Pokemon
   const playerShiny = Math.random() < 0.1;
   const foeShiny = Math.random() < 0.1;
@@ -895,7 +900,10 @@ document.getElementById("btn-close-showdown").addEventListener("click", () => dr
 buildHomeGrid();
 
 function resize() {
-  camera.aspect = window.innerWidth / window.innerHeight;
+  const aspect = window.innerWidth / window.innerHeight;
+  camera.aspect = aspect;
+  // Slightly widen FOV on ultra-wide mobile landscape screens so both stages stay framed
+  camera.fov = aspect > 1.9 ? 47 : 42;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 }

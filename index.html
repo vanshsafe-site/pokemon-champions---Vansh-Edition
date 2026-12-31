@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Pokémon Champions — 1v1 3D Battle</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -12,6 +12,15 @@
 <body>
   <div id="app">
     <div id="arena-3d"></div>
+
+    <!-- Force Landscape Prompt (Mobile Portrait Only) -->
+    <div id="rotate-overlay" class="rotate-overlay">
+      <div class="rotate-card">
+        <div class="rotate-phone">📱</div>
+        <div class="rotate-title">Rotate to Landscape</div>
+        <div class="rotate-sub">Pokémon Champions 1v1 is designed for landscape mode.</div>
+      </div>
+    </div>
 
     <!-- Home Page / Pokémon Selection Screen -->
     <section id="home-screen" class="home-screen">

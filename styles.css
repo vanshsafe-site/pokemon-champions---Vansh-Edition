@@ -3,10 +3,12 @@
 html, body, #app {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   background: #040712;
   font-family: "Inter", system-ui, sans-serif;
   color: #ffffff;
+  touch-action: manipulation;
 }
 
 #arena-3d {
@@ -349,3 +351,110 @@ html, body, #app {
 .showdown-drawer.hidden { display: none; }
 .drawer-header { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: #1e293b; font-size: 13px; font-weight: 700; }
 #showdown-frame { flex: 1; width: 100%; border: none; background: #fff; }
+
+/* Force Landscape Overlay (shown only on portrait mobile screens) */
+.rotate-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 40%, #1e1b4b, #040712);
+  text-align: center;
+  padding: 24px;
+}
+.rotate-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.rotate-phone {
+  font-size: 56px;
+  animation: rotateHint 1.8s ease-in-out infinite;
+}
+.rotate-title {
+  font-family: "Asap Condensed", sans-serif;
+  font-size: 32px;
+  font-weight: 700;
+  font-style: italic;
+  color: #bef264;
+}
+.rotate-sub { font-size: 14px; color: #cbd5e1; max-width: 260px; }
+@keyframes rotateHint {
+  0%, 100% { transform: rotate(0deg); }
+  45%, 65% { transform: rotate(90deg); }
+}
+
+@media (orientation: portrait) and (max-width: 900px) {
+  .rotate-overlay { display: flex; }
+}
+
+/* Mobile Landscape Optimization (wide & short screens like 844x390 / 915x412) */
+@media (max-height: 540px) and (orientation: landscape) {
+  .top-left-controls {
+    top: max(8px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    gap: 6px;
+  }
+  .icon-pill { padding: 4px 10px; font-size: 11px; }
+
+  .champ-card {
+    width: 205px;
+    padding: 6px 10px;
+  }
+  .foe-card {
+    top: max(8px, env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+  }
+  .player-card {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    left: max(12px, env(safe-area-inset-left));
+  }
+  .poke-mini { width: 28px; height: 28px; }
+  .poke-name-display { font-size: 16px; }
+  .hp-bar-wrap { height: 9px; border-width: 1.5px; }
+  .hp-pct, .hp-num-big { font-size: 15px; }
+  .hp-num-big small { font-size: 10px; }
+  .type-mini { font-size: 8px; padding: 1px 5px; }
+
+  /* Compact 2x2 Move Grid so moves never collide with top-right opponent card */
+  .move-stack {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    right: max(12px, env(safe-area-inset-right));
+    width: min(320px, 44vw);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .move-pill {
+    padding: 5px 8px;
+    gap: 6px;
+    border-width: 1.5px;
+  }
+  .move-pill:hover { transform: none; }
+  .move-type-dot { width: 22px; height: 22px; font-size: 8px; border-width: 1.5px; }
+  .move-title { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .move-eff { font-size: 9px; }
+  .move-pp-box { font-size: 13px; }
+
+  .battle-toast { top: 44px; padding: 4px 14px; font-size: 14px; }
+  .vs-band { font-size: 26px; padding: 10px 0; gap: 18px; }
+  .vs-emblem { font-size: 32px; }
+
+  /* Home Screen fits cleanly in ~390px height */
+  .home-inner { gap: 6px; width: min(640px, 90vw); }
+  .home-badge { font-size: 11px; padding: 3px 12px; }
+  .home-title { font-size: 28px; }
+  .home-sub { font-size: 11px; margin-bottom: 2px; }
+  .home-grid { gap: 8px; margin: 2px 0 6px; }
+  .fighter-card { padding: 6px 8px; gap: 2px; border-radius: 10px; }
+  .fighter-card img { width: 40px; height: 40px; }
+  .fighter-card .f-name { font-size: 15px; }
+  .start-btn { padding: 8px 28px; font-size: 16px; }
+
+  .result-card { padding: 18px 28px; }
+  .result-title { font-size: 36px; }
+  .result-sub { font-size: 13px; margin: 4px 0 14px; }
+}
