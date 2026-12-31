@@ -82,6 +82,14 @@
           <span class="feat-pill">Bespoke Move VFX</span>
         </div>
 
+        <!-- Game Mode Selector -->
+        <div class="mode-bar" role="tablist" aria-label="Game Modes">
+          <button type="button" class="mode-btn active" data-mode="6v6">6v6 Classic</button>
+          <button type="button" class="mode-btn" data-mode="tower">🗼 Battle Tower</button>
+          <button type="button" class="mode-btn" data-mode="3v3">3v3 Quick</button>
+        </div>
+        <div id="mode-meta" class="mode-meta">Full 6v6 team battle • Best Tower Streak: <strong id="best-streak-home">0</strong></div>
+
         <!-- Active 6-Slot Team Strip -->
         <div class="tb-strip">
           <div class="tb-strip-head">
@@ -119,6 +127,7 @@
     <div class="top-left-controls">
       <button id="btn-music" class="icon-pill" title="Toggle Battle Music">Music: OFF</button>
       <button id="btn-home" class="icon-pill" title="Return to Pokémon Select">Home</button>
+      <span id="tower-hud-pill" class="tower-hud-pill hidden">Floor 1 • Streak 0</span>
     </div>
 
     <!-- Opponent Card (Top-Right) -->

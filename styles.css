@@ -122,6 +122,65 @@ html, body, #app {
   margin-top: 2px;
 }
 
+/* Game Mode Selector */
+.mode-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.mode-btn {
+  appearance: none;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.85);
+  color: #e2e8f0;
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-family: "Asap Condensed", sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.mode-btn:hover { border-color: #38bdf8; }
+.mode-btn.active {
+  background: linear-gradient(90deg, #38bdf8, #818cf8);
+  border-color: #e0f2fe;
+  color: #090d16;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.45);
+}
+.mode-meta {
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.mode-meta strong { color: #fde047; }
+
+.tower-hud-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.18);
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  color: #fef08a;
+  font-family: "Asap Condensed", sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.tower-hud-pill.hidden { display: none; }
+
+/* Effectiveness color coding inside move pills */
+.eff-super { color: #4ade80; font-weight: 700; }
+.eff-extreme { color: #fde047; font-weight: 800; }
+.eff-resist { color: #94a3b8; }
+.eff-immune { color: #f87171; font-weight: 700; }
+.move-pill:hover .eff-super,
+.move-pill:hover .eff-extreme,
+.move-pill:hover .eff-resist,
+.move-pill:hover .eff-immune { color: #0f172a; }
+
 .home-search {
   width: min(460px, 100%);
   padding: 9px 16px;
@@ -667,6 +726,9 @@ html, body, #app {
   .home-sub { font-size: 10px; margin-bottom: 0; line-height: 1.25; }
   .home-features { display: none; }
   .home-footer { display: none; }
+  .mode-btn { padding: 3px 10px; font-size: 12px; }
+  .mode-meta { font-size: 10px; }
+  .tower-hud-pill { padding: 4px 8px; font-size: 11px; }
   .home-search { padding: 5px 12px; font-size: 11px; width: min(360px, 90%); }
   .home-grid { max-height: 46vh; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin: 2px 0 4px; }
   .fighter-card { padding: 5px 6px; gap: 2px; border-radius: 10px; }

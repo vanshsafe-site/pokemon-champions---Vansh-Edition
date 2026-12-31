@@ -1154,13 +1154,89 @@ function lockMenuForSeconds(seconds, labelPrefix) {
   }, 1000);
 }
 
-// ── 6v6 Team State ──
+// ── 6v6 Team & Game Mode / Battle Tower State ──
+const BEST_STREAK_KEY = "phd_champions_best_streak_v1";
+let currentMode = "6v6"; // "6v6" | "tower" | "3v3"
+let towerFloor = 1;
+let towerStreak = 0;
+let bestStreak = Number(localStorage.getItem(BEST_STREAK_KEY) || "0") || 0;
+let currentRivalName = "Random Rival";
+
+const TOWER_TRAINERS = [
+  { name: "Ace Trainer Kai",      tier: "standard" },
+  { name: "Veteran Maya",         tier: "standard" },
+  { name: "Battle Girl Sora",     tier: "strong" },
+  { name: "Dragon Tamer Leo",     tier: "strong" },
+  { name: "Elite Four Elena",     tier: "elite" },
+  { name: "Tower Tycoon Jin",     tier: "elite" },
+  { name: "Champion Cynthia",     tier: "boss" },
+  { name: "Grandmaster Leon",     tier: "boss" },
+];
+
+const UBER_POOL = ["Mewtwo", "Lugia", "Zekrom", "Koraidon", "Miraidon", "Eternatus", "Marshadow", "Landorus", "Dragonite", "Flutter Mane", "Chien-Pao", "Chi-Yu", "Kingambit", "Gholdengo", "Dragapult", "Urshifu"];
+const STRONG_POOL = ["Greninja", "Charizard", "Dragonite", "Scizor", "Infernape", "Skeledirge", "Baxcalibur", "Garganacl", "Archaludon", "Gliscor", "Annihilape", "Feraligatr", "Great Tusk", "Iron Moth", "Iron Crown", "Gouging Fire", "Mimikyu", "Kleavor"];
+
 let selectedTeamNames = ["Greninja", "Charizard", "Pikachu", "Dragonite", "Scizor", "Infernape"];
 let playerBattleTeam = []; // [{ name, shiny, data, fainted }]
 let foeBattleTeam = [];
 let playerActiveIdx = 0;
 let foeActiveIdx = 0;
 let forcedSwitchActive = false;
+
+function getTeamSizeForMode() {
+  return currentMode === "3v3" ? 3 : 6;
+}
+
+function pickTowerTeam(floor) {
+  const trainer = TOWER_TRAINERS[Math.min(TOWER_TRAINERS.length - 1, floor - 1)];
+  const pool =
+    trainer.tier === "boss" ? UBER_POOL
+    : trainer.tier === "elite" ? [...new Set([...UBER_POOL.slice(0, 10), ...STRONG_POOL])]
+    : trainer.tier === "strong" ? STRONG_POOL
+    : ANIMATED_ROSTER;
+  const valid = pool.filter((n) => ANIMATED_ROSTER.includes(n));
+  const picked = [];
+  const bag = [...valid];
+  while (picked.length < 6 && bag.length > 0) {
+    picked.push(bag.splice(Math.floor(Math.random() * bag.length), 1)[0]);
+  }
+  while (picked.length < 6) {
+    picked.push(ANIMATED_ROSTER[Math.floor(Math.random() * ANIMATED_ROSTER.length)]);
+  }
+  return { trainerName: trainer.name, team: picked };
+}
+
+function updateModeUi() {
+  const bestEl = document.getElementById("best-streak-home");
+  if (bestEl) bestEl.textContent = String(bestStreak);
+  const startBtn = document.getElementById("btn-start-battle");
+  const modeMeta = document.getElementById("mode-meta");
+  if (startBtn) {
+    startBtn.textContent =
+      currentMode === "tower" ? `ENTER BATTLE TOWER (FLOOR ${towerFloor})`
+      : currentMode === "3v3" ? "START 3v3 QUICK BATTLE"
+      : "START 6v6 BATTLE";
+  }
+  if (modeMeta) {
+    const desc =
+      currentMode === "tower" ? `Win-streak ladder vs named rivals • Current Streak: <strong>${towerStreak}</strong> • Best: <strong>${bestStreak}</strong>`
+      : currentMode === "3v3" ? `Fast VGC-style 3v3 skirmish (uses your first 3 Pokémon) • Best Tower Streak: <strong>${bestStreak}</strong>`
+      : `Full 6v6 team battle • Best Tower Streak: <strong>${bestStreak}</strong>`;
+    modeMeta.innerHTML = desc;
+  }
+  const hudPill = document.getElementById("tower-hud-pill");
+  if (hudPill) {
+    if (currentMode === "tower") {
+      hudPill.classList.remove("hidden");
+      hudPill.textContent = `Tower #${towerFloor} • ${currentRivalName} • Streak ${towerStreak} (Best ${bestStreak})`;
+    } else if (currentMode === "3v3") {
+      hudPill.classList.remove("hidden");
+      hudPill.textContent = `3v3 Quick Battle`;
+    } else {
+      hudPill.classList.add("hidden");
+    }
+  }
+}
 
 function renderPartyBalls(elId, team, activeIdx) {
   const el = document.getElementById(elId);
@@ -1211,6 +1287,7 @@ function updateHud() {
     for (const move of p.moves) {
       const mult = f ? getEffectiveness(move.type, f.types) : 1;
       const eff = effectivenessLabel(mult);
+      const effCls = mult === 0 ? "eff-immune" : mult >= 4 ? "eff-extreme" : mult >= 2 ? "eff-super" : mult < 1 ? "eff-resist" : "";
       const btn = document.createElement("button");
       btn.className = "move-pill";
       btn.disabled = battleOver || busy || menuLocked || forcedSwitchActive || move.pp <= 0;
@@ -1218,7 +1295,7 @@ function updateHud() {
         <span class="move-type-dot" style="background:${TYPE_COLORS[move.type] || "#64748b"}">${move.type.slice(0, 3)}</span>
         <div class="move-info">
           <div class="move-title">${move.name}</div>
-          <div class="move-eff">${eff}${move.priority > 0 ? " • Priority" : ""}</div>
+          <div class="move-eff ${effCls}">${eff}${move.priority > 0 ? " • Priority" : ""}</div>
         </div>
         <div class="move-pp-box">${move.pp}<small>/${move.maxPp}</small></div>
       `;
@@ -1233,16 +1310,45 @@ function endBattle(playerWon) {
   busy = false;
   forcedSwitchActive = false;
   document.getElementById("switch-modal").classList.add("hidden");
-  updateHud();
   const pAlive = playerBattleTeam.filter((m) => !m.fainted).length;
   const fAlive = foeBattleTeam.filter((m) => !m.fainted).length;
   const title = document.getElementById("result-title");
   const sub = document.getElementById("result-sub");
-  title.textContent = playerWon ? "VICTORY!" : "DEFEAT!";
-  title.classList.toggle("defeat", !playerWon);
-  sub.textContent = playerWon
-    ? `You won the 6v6 battle! Remaining Pokémon: ${pAlive} - ${fAlive}`
-    : `Your entire team fainted! Final score: ${pAlive} - ${fAlive}`;
+  const retryBtn = document.getElementById("btn-retry");
+
+  if (currentMode === "tower") {
+    if (playerWon) {
+      towerStreak++;
+      if (towerStreak > bestStreak) {
+        bestStreak = towerStreak;
+        localStorage.setItem(BEST_STREAK_KEY, String(bestStreak));
+      }
+      towerFloor++;
+      title.textContent = `FLOOR ${towerFloor - 1} CLEARED!`;
+      title.classList.remove("defeat");
+      sub.textContent = `Defeated ${currentRivalName}! Streak: ${towerStreak} • Best: ${bestStreak}`;
+      retryBtn.textContent = `Next Floor (#${towerFloor}) →`;
+    } else {
+      const endedStreak = towerStreak;
+      towerStreak = 0;
+      towerFloor = 1;
+      title.textContent = "TOWER RUN ENDED";
+      title.classList.add("defeat");
+      sub.textContent = `Defeated by ${currentRivalName}. Streak: ${endedStreak} • Best: ${bestStreak}`;
+      retryBtn.textContent = "Restart Tower";
+    }
+  } else {
+    title.textContent = playerWon ? "VICTORY!" : "DEFEAT!";
+    title.classList.toggle("defeat", !playerWon);
+    const label = currentMode === "3v3" ? "3v3" : "6v6";
+    sub.textContent = playerWon
+      ? `You won the ${label} battle! Remaining Pokémon: ${pAlive} - ${fAlive}`
+      : `Your entire team fainted! Final score: ${pAlive} - ${fAlive}`;
+    retryBtn.textContent = "Retry";
+  }
+
+  updateModeUi();
+  updateHud();
   document.getElementById("result-modal").classList.remove("hidden");
 }
 
@@ -1607,21 +1713,51 @@ function start6v6Battle(pNames, fNames) {
 }
 
 let lastFoeNames = [];
-document.getElementById("btn-start-battle").addEventListener("click", () => {
-  // Auto-fill remaining slots if user picked fewer than 6
+document.querySelectorAll(".mode-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".mode-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentMode = btn.dataset.mode || "6v6";
+    if (currentMode === "tower") {
+      towerFloor = 1;
+      towerStreak = 0;
+    }
+    updateModeUi();
+  });
+});
+
+function launchCurrentModeBattle() {
+  const size = getTeamSizeForMode();
   if (selectedTeamNames.length < 6) {
     const fillers = generateRandomTeam(selectedTeamNames);
     while (selectedTeamNames.length < 6 && fillers.length) {
       selectedTeamNames.push(fillers.shift());
     }
   }
-  lastFoeNames = generateRandomTeam(selectedTeamNames.slice(0, 2));
-  start6v6Battle(selectedTeamNames.slice(0, 6), lastFoeNames);
-});
+  const pTeam = selectedTeamNames.slice(0, size);
+  if (currentMode === "tower") {
+    const { trainerName, team } = pickTowerTeam(towerFloor);
+    currentRivalName = trainerName;
+    lastFoeNames = team.slice(0, 6);
+    showToast(`Floor ${towerFloor}: ${trainerName} challenges you!`);
+  } else {
+    currentRivalName = currentMode === "3v3" ? "Quick Rival" : "Random Rival";
+    lastFoeNames = generateRandomTeam(pTeam.slice(0, 2)).slice(0, size);
+  }
+  updateModeUi();
+  start6v6Battle(pTeam, lastFoeNames);
+}
+
+document.getElementById("btn-start-battle").addEventListener("click", launchCurrentModeBattle);
 
 document.getElementById("btn-retry").addEventListener("click", () => {
-  const fNames = lastFoeNames.length === 6 ? lastFoeNames : generateRandomTeam();
-  start6v6Battle(selectedTeamNames.slice(0, 6), fNames);
+  if (currentMode === "tower") {
+    launchCurrentModeBattle();
+    return;
+  }
+  const size = getTeamSizeForMode();
+  const fNames = lastFoeNames.length === size ? lastFoeNames : generateRandomTeam().slice(0, size);
+  start6v6Battle(selectedTeamNames.slice(0, size), fNames);
 });
 
 const goHome = () => {
@@ -1631,8 +1767,10 @@ const goHome = () => {
   document.getElementById("switch-modal").classList.add("hidden");
   document.getElementById("result-modal").classList.add("hidden");
   document.getElementById("home-screen").classList.remove("hidden");
+  updateModeUi();
   buildHomeGrid(homeSearch?.value || "");
 };
+updateModeUi();
 document.getElementById("btn-back-home").addEventListener("click", goHome);
 document.getElementById("btn-home").addEventListener("click", goHome);
 
