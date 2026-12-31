@@ -1606,7 +1606,7 @@ function performAttack(attackerSide, move, onDone) {
 
   const { dmg, mult, crit } = calculateDamage(attacker, defender, move);
   showToast(`${attacker.name} used ${move.name}!`);
-  playMoveSfx();
+  playMoveSfx(move.type);
 
   const moveSlug = move.slug || String(move.name || "").toLowerCase().replace(/\s+/g, "-");
   const isWideMove = /earthquake|earth-power|headlong-rush|high-horsepower|draco-meteor|solar-beam|hydro-pump|flare-blitz|outrage|make-it-rain/.test(moveSlug);
