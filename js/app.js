@@ -1102,12 +1102,49 @@ function spawnParticleBurst(fromPos, toPos, colorHex, onHit) {
   }
 }
 
-function showToast(msg) {
+function showToast(msg, logKind = "") {
   const el = document.getElementById("battle-toast");
   el.textContent = msg;
   el.classList.remove("hidden");
   clearTimeout(el._t);
   el._t = setTimeout(() => el.classList.add("hidden"), 1900);
+  if (logKind !== "skip") addBattleLog(msg, logKind);
+}
+
+function addBattleLog(msg, kind = "") {
+  const box = document.getElementById("log-entries");
+  if (!box || /^Get ready|^Thinking break|^Next turn/i.test(msg)) return;
+  const row = document.createElement("div");
+  row.className = `log-entry${kind ? " " + kind : ""}`;
+  row.textContent = msg;
+  box.appendChild(row);
+  while (box.children.length > 40) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+}
+
+function spawnDamagePopup(worldPos, dmg, mult, crit) {
+  const layer = document.getElementById("dmg-layer");
+  if (!layer) return;
+  const v = worldPos.clone().add(new THREE.Vector3(0, 1.85, 0)).project(camera);
+  const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+  const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+  if (v.z > 1) return;
+
+  const el = document.createElement("div");
+  let cls = "dmg-pop";
+  let tag = "";
+  if (mult === 0) { cls += " resist"; tag = "IMMUNE"; }
+  else if (mult >= 4) { cls += " extreme"; tag = "4× EXTREMELY EFFECTIVE"; }
+  else if (mult >= 2) { cls += " super"; tag = "SUPER EFFECTIVE"; }
+  else if (mult < 1) { cls += " resist"; tag = "RESISTED"; }
+  if (crit && mult > 0) { cls += " crit"; tag = tag ? `CRIT • ${tag}` : "CRITICAL HIT!"; }
+
+  el.className = cls;
+  el.style.left = `${Math.max(60, Math.min(window.innerWidth - 60, x))}px`;
+  el.style.top = `${Math.max(70, Math.min(window.innerHeight - 90, y))}px`;
+  el.innerHTML = `${mult === 0 ? "0" : `-${dmg}`}${tag ? `<span class="dmg-tag">${tag}</span>` : ""}`;
+  layer.appendChild(el);
+  setTimeout(() => el.remove(), 1100);
 }
 
 function renderTypes(elId, types) {
@@ -1470,12 +1507,14 @@ function performAttack(attackerSide, move, onDone) {
   const moveSlug = move.slug || String(move.name || "").toLowerCase().replace(/\s+/g, "-");
   moveVfx.playMove(moveSlug, slots[attackerSide].pos, slots[defenderSide].pos, TYPE_COLORS[move.type] || "#38bdf8", () => {
     playDamageSfx(mult);
+    spawnDamagePopup(slots[defenderSide].pos, dmg, mult, crit);
     if (dmg > 0) slots[defenderSide].hitTimer = 0.28;
     defender.hp = Math.max(0, defender.hp - dmg);
     updateHud();
 
     if (mult === 0) showToast(`It doesn't affect ${defender.name}...`);
-    else if (crit) showToast(`A critical hit!`);
+    else if (crit) showToast(`A critical hit! (-${dmg})`, "crit");
+    else if (mult >= 2) showToast(`Super effective! (-${dmg})`, "super");
 
     if (defender.hp === 0) {
       playFaintSfx();
@@ -1484,7 +1523,7 @@ function performAttack(attackerSide, move, onDone) {
         ? `https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/${defEntry.id}.ogg`
         : null);
       if (faintCry) playPokemonCry(faintCry, 0.58, 0.72);
-      showToast(`${defender.name} fainted!`);
+      showToast(`${defender.name} fainted!`, "faint");
       const defTeam = defenderSide === "player" ? playerBattleTeam : foeBattleTeam;
       const defIdx = defenderSide === "player" ? playerActiveIdx : foeActiveIdx;
       if (defTeam[defIdx]) defTeam[defIdx].fainted = true;
@@ -1645,6 +1684,37 @@ document.getElementById("btn-clear-team")?.addEventListener("click", () => {
   buildHomeGrid(homeSearch?.value || "");
 });
 
+const SAVED_TEAM_KEY = "phd_champions_saved_team_v1";
+document.getElementById("btn-save-team")?.addEventListener("click", () => {
+  if (!selectedTeamNames.length) {
+    showToast("Add at least 1 Pokémon before saving!", "skip");
+    return;
+  }
+  localStorage.setItem(SAVED_TEAM_KEY, JSON.stringify(selectedTeamNames));
+  showToast(`Saved team (${selectedTeamNames.length}/6)!`, "skip");
+});
+
+document.getElementById("btn-load-team")?.addEventListener("click", () => {
+  try {
+    const raw = localStorage.getItem(SAVED_TEAM_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (!Array.isArray(parsed) || !parsed.length) {
+      showToast("No saved team found yet.", "skip");
+      return;
+    }
+    selectedTeamNames = parsed.filter((n) => ANIMATED_ROSTER.includes(n)).slice(0, 6);
+    buildHomeGrid(homeSearch?.value || "");
+    showToast(`Loaded saved team (${selectedTeamNames.length}/6)!`, "skip");
+  } catch (_) {}
+});
+
+document.getElementById("btn-log")?.addEventListener("click", () => {
+  document.getElementById("battle-log")?.classList.toggle("hidden");
+});
+document.getElementById("btn-close-log")?.addEventListener("click", () => {
+  document.getElementById("battle-log")?.classList.add("hidden");
+});
+
 function prefetchTeam(team) {
   team.forEach((m) => {
     if (m.data) return;
@@ -1664,6 +1734,8 @@ function start6v6Battle(pNames, fNames) {
   document.getElementById("switch-modal").classList.add("hidden");
   document.getElementById("result-modal").classList.add("hidden");
   document.getElementById("home-screen").classList.add("hidden");
+  const logBox = document.getElementById("log-entries");
+  if (logBox) logBox.innerHTML = "";
 
   // Auto-play battle music & mobile fullscreen
   startMusic();

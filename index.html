@@ -95,6 +95,8 @@
           <div class="tb-strip-head">
             <span id="tb-count-label">Your Team (6/6)</span>
             <div class="tb-strip-actions">
+              <button id="btn-save-team" type="button" class="icon-pill">Save</button>
+              <button id="btn-load-team" type="button" class="icon-pill">Load</button>
               <button id="btn-random-team" type="button" class="icon-pill">Random 6</button>
               <button id="btn-clear-team" type="button" class="icon-pill">Clear</button>
             </div>
@@ -127,8 +129,21 @@
     <div class="top-left-controls">
       <button id="btn-music" class="icon-pill" title="Toggle Battle Music">Music: OFF</button>
       <button id="btn-home" class="icon-pill" title="Return to Pokémon Select">Home</button>
+      <button id="btn-log" class="icon-pill" title="Toggle Battle Log">Log</button>
       <span id="tower-hud-pill" class="tower-hud-pill hidden">Floor 1 • Streak 0</span>
     </div>
+
+    <!-- Collapsible Single-Player Battle Log -->
+    <aside id="battle-log" class="battle-log hidden" aria-label="Battle Log">
+      <div class="log-head">
+        <span>Battle Log</span>
+        <button id="btn-close-log" type="button" class="icon-pill">Close</button>
+      </div>
+      <div id="log-entries" class="log-entries"></div>
+    </aside>
+
+    <!-- Floating 3D-Projected Damage Popups Layer -->
+    <div id="dmg-layer" class="dmg-layer"></div>
 
     <!-- Opponent Card (Top-Right) -->
     <div class="champ-card foe-card">
