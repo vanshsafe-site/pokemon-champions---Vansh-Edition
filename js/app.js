@@ -1681,13 +1681,14 @@ function performAttack(attackerSide, move, onDone) {
       }, 450);
       return;
     }
-    if (onDone) {
-      setTimeout(() => {
-        if (seq === moveCamSeq) moveCamShot = null;
-        onDone();
-      }, 950);
-    }
+    setTimeout(() => {
+      if (seq === moveCamSeq) moveCamShot = null;
+      if (onDone) onDone();
+    }, 950);
   }, { type: move.type, damageClass: move.damageClass });
+  setTimeout(() => {
+    if (seq === moveCamSeq) moveCamShot = null;
+  }, 2600);
 }
 
 function executeTurn(playerMove) {
