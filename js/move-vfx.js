@@ -801,5 +801,46 @@ export function createMoveVfxSystem(scene, camera, onShake) {
     }
   }
 
-  return { play: playMove, update };
+  function update(dt) {
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      if (it.delay > 0) {
+        it.delay -= dt;
+        it.mesh.visible = false;
+        continue;
+      }
+      it.mesh.visible = true;
+      it.life += dt;
+      const p = Math.min(it.life / (it.maxLife || 0.3), 1);
+
+      if (it.start && it.end) {
+        it.mesh.position.lerpVectors(it.start, it.end, p);
+      } else if (it.vel) {
+        it.mesh.position.addScaledVector(it.vel, dt);
+        if (it.gravity) it.vel.y -= it.gravity * dt;
+      }
+
+      if (it.spinX) it.mesh.rotation.x += it.spinX * dt;
+      if (it.spinY) it.mesh.rotation.y += it.spinY * dt;
+      if (it.spinZ) it.mesh.rotation.z += it.spinZ * dt;
+
+      if (it.scaleStart !== undefined && it.scaleEnd !== undefined) {
+        const s = it.scaleStart + (it.scaleEnd - it.scaleStart) * p;
+        it.mesh.scale.setScalar(s);
+      } else if (it.type === "flash" || it.type === "ring") {
+        it.mesh.scale.setScalar(1 + p * ((it.scaleEnd || 3) - 1));
+      }
+
+      if (it.mesh.material && "opacity" in it.mesh.material && !it.keepOpacity) {
+        it.mesh.material.opacity = Math.max(0, 1 - p);
+      }
+
+      if (p >= 1) {
+        scene.remove(it.mesh);
+        items.splice(i, 1);
+      }
+    }
+  }
+
+  return { playMove, update };
 }
