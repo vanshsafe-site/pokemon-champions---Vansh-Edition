@@ -155,8 +155,15 @@ const overheadLight = new THREE.SpotLight(0xffffff, 2.2, 42, Math.PI * 0.4, 0.55
 overheadLight.position.set(0, 12.5, 0);
 scene.add(overheadLight);
 
-// ── Custom GLSL Atmospheric Night-Stadium Sky Dome ──
-const skyUniforms = { uTime: { value: 0 } };
+// ── Custom GLSL Atmospheric Sky Dome (Live-Transitions Between Stadium Themes!) ──
+const skyUniforms = {
+  uTime: { value: 0 },
+  uHorizon: { value: new THREE.Color(0.08, 0.09, 0.24) },
+  uMid: { value: new THREE.Color(0.03, 0.045, 0.14) },
+  uZenith: { value: new THREE.Color(0.01, 0.015, 0.05) },
+  uAurora1: { value: new THREE.Color(0.05, 0.22, 0.38) },
+  uAurora2: { value: new THREE.Color(0.22, 0.07, 0.28) },
+};
 const skyDome = new THREE.Mesh(
   new THREE.SphereGeometry(75, 48, 32),
   new THREE.ShaderMaterial({
@@ -173,28 +180,61 @@ const skyDome = new THREE.Mesh(
     `,
     fragmentShader: `
       uniform float uTime;
+      uniform vec3 uHorizon;
+      uniform vec3 uMid;
+      uniform vec3 uZenith;
+      uniform vec3 uAurora1;
+      uniform vec3 uAurora2;
       varying vec3 vWorldPos;
       void main() {
         vec3 dir = normalize(vWorldPos);
         float h = clamp(dir.y, 0.0, 1.0);
-        vec3 horizon = vec3(0.08, 0.09, 0.24);
-        vec3 mid = vec3(0.03, 0.045, 0.14);
-        vec3 zenith = vec3(0.01, 0.015, 0.05);
-        vec3 col = mix(horizon, mid, smoothstep(0.0, 0.35, h));
-        col = mix(col, zenith, smoothstep(0.28, 0.92, h));
-        // Subtle animated aurora shimmer in the upper night sky
+        vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.35, h));
+        col = mix(col, uZenith, smoothstep(0.28, 0.92, h));
         float wave = sin(dir.x * 5.0 + uTime * 0.25) * cos(dir.z * 4.5 - uTime * 0.18);
         float band = smoothstep(0.12, 0.38, h) * (1.0 - smoothstep(0.38, 0.72, h));
-        col += mix(vec3(0.05, 0.22, 0.38), vec3(0.22, 0.07, 0.28), wave * 0.5 + 0.5) * band * 0.28;
-        // Soft stadium light-pollution glow around the horizon rim
+        col += mix(uAurora1, uAurora2, wave * 0.5 + 0.5) * band * 0.32;
         float rim = exp(-h * 9.5);
-        col += vec3(0.25, 0.14, 0.32) * rim * 0.45;
+        col += uHorizon * rim * 0.55;
         gl_FragColor = vec4(col, 1.0);
       }
     `,
   })
 );
 scene.add(skyDome);
+
+// ── Live-Transitioning Stadium Theme Presets (one seamless stadium!) ──
+const STADIUM_THEMES = [
+  {
+    id: "aurora", label: "Arena: Aurora",
+    horizon: 0x14173d, mid: 0x080b24, zenith: 0x02040d, aurora1: 0x0d3861, aurora2: 0x381247,
+    floorBase: 0x060916, arch: 0x38bdf8, wall: 0x131738, fog: 0x040714, starsOpacity: 0.9,
+    keyCol: 0xfff7ed, keyInt: 1.35, hemiSky: 0xdbeafe, hemiInt: 0.78,
+  },
+  {
+    id: "gold", label: "Arena: Gold",
+    horizon: 0x3d220a, mid: 0x1f1108, zenith: 0x0b0604, aurora1: 0xb45309, aurora2: 0x7c2d12,
+    floorBase: 0x120a05, arch: 0xfacc15, wall: 0x2a180d, fog: 0x140a04, starsOpacity: 0.65,
+    keyCol: 0xfde68a, keyInt: 1.55, hemiSky: 0xfef3c7, hemiInt: 0.85,
+  },
+  {
+    id: "day", label: "Arena: Daylight",
+    horizon: 0x60a5fa, mid: 0x2563eb, zenith: 0x1e3a8a, aurora1: 0xe0f2fe, aurora2: 0x93c5fd,
+    floorBase: 0x0f1f3d, arch: 0xffffff, wall: 0x1e3a5f, fog: 0x1e3a8a, starsOpacity: 0.08,
+    keyCol: 0xffffff, keyInt: 1.75, hemiSky: 0xe0f2fe, hemiInt: 1.15,
+  },
+];
+let themeIdx = 0;
+let currentTheme = STADIUM_THEMES[0];
+const _tCol = new THREE.Color();
+
+function cycleStadiumTheme() {
+  themeIdx = (themeIdx + 1) % STADIUM_THEMES.length;
+  currentTheme = STADIUM_THEMES[themeIdx];
+  const btn = document.getElementById("btn-theme");
+  if (btn) btn.textContent = currentTheme.label;
+  showToast(`Stadium transitioning → ${currentTheme.label.replace("Arena: ", "")}`, "skip");
+}
 
 // Procedural Stadium Environment Reflections
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -284,6 +324,7 @@ const glowDotTex = makeGlowDotTexture();
 // ── Custom GLSL Photorealistic Wet-Obsidian Holographic Stadium Floor ──
 const floorUniforms = {
   uTime: { value: 0 },
+  uBase: { value: new THREE.Color(0x060916) },
   uPlayerPos: { value: new THREE.Vector2(-1.95, 2.75) },
   uFoePos: { value: new THREE.Vector2(2.75, -3.45) },
   uPlayerCol: { value: new THREE.Color(0x38bdf8) },
@@ -303,6 +344,7 @@ const floor = new THREE.Mesh(
     `,
     fragmentShader: `
       uniform float uTime;
+      uniform vec3 uBase;
       uniform vec2 uPlayerPos;
       uniform vec2 uFoePos;
       uniform vec3 uPlayerCol;
@@ -312,7 +354,7 @@ const floor = new THREE.Mesh(
       void main() {
         vec2 p = vWorldPos.xz;
         float dist = length(p);
-        vec3 base = vec3(0.025, 0.036, 0.088);
+        vec3 base = uBase;
 
         // Subtle high-tech arena grid lines
         vec2 grid = abs(fract(p * 1.15 - 0.5) - 0.5) / fwidth(p * 1.15);
@@ -1219,6 +1261,7 @@ let foeBattleTeam = [];
 let playerActiveIdx = 0;
 let foeActiveIdx = 0;
 let forcedSwitchActive = false;
+let matchStats = { turns: 0, kos: 0, crits: 0, superHits: 0, totalDamage: 0, switches: 0 };
 
 function getTeamSizeForMode() {
   return currentMode === "3v3" ? 3 : 6;
@@ -1346,6 +1389,7 @@ function endBattle(playerWon) {
   battleOver = true;
   busy = false;
   forcedSwitchActive = false;
+  matchStats = { turns: 0, kos: 0, crits: 0, superHits: 0, totalDamage: 0, switches: 0 };
   document.getElementById("switch-modal").classList.add("hidden");
   const pAlive = playerBattleTeam.filter((m) => !m.fainted).length;
   const fAlive = foeBattleTeam.filter((m) => !m.fainted).length;
@@ -1382,6 +1426,31 @@ function endBattle(playerWon) {
       ? `You won the ${label} battle! Remaining Pokémon: ${pAlive} - ${fAlive}`
       : `Your entire team fainted! Final score: ${pAlive} - ${fAlive}`;
     retryBtn.textContent = "Retry";
+  }
+
+  const badgeEl = document.getElementById("result-badge");
+  const statsEl = document.getElementById("result-stats");
+  if (badgeEl) {
+    let badgeText = "";
+    if (currentMode === "tower" && playerWon) {
+      if (towerStreak >= 8) badgeText = "👑 Grandmaster Crown";
+      else if (towerStreak >= 5) badgeText = "🥈 Tower Silver Medal";
+      else if (towerStreak >= 3) badgeText = "🥉 Bronze Ribbon Unlocked";
+    } else if (playerWon && matchStats.kos >= 3 && matchStats.turns <= 8) {
+      badgeText = "⚡ Sweep Victory";
+    }
+    badgeEl.textContent = badgeText;
+    badgeEl.classList.toggle("hidden", !badgeText);
+  }
+  if (statsEl) {
+    statsEl.innerHTML = [
+      { lbl: "Turns", val: matchStats.turns },
+      { lbl: "KOs", val: matchStats.kos },
+      { lbl: "Crits", val: matchStats.crits },
+      { lbl: "Super Eff.", val: matchStats.superHits },
+      { lbl: "Damage", val: matchStats.totalDamage },
+      { lbl: "Switches", val: matchStats.switches },
+    ].map((s) => `<div class="r-stat"><div class="rs-val">${s.val}</div><div class="rs-lbl">${s.lbl}</div></div>`).join("");
   }
 
   updateModeUi();
@@ -1480,6 +1549,7 @@ function performPlayerSwitch(newIdx, isForced) {
   if (isForced || !slots.player.pivot || slots.player.data?.hp <= 0) {
     sendOutNew();
   } else {
+    matchStats.switches++;
     showToast(`Come back, ${slots.player.data.name}!`);
     recallPokemonToBall("player", sendOutNew);
   }
@@ -1508,6 +1578,11 @@ function performAttack(attackerSide, move, onDone) {
   moveVfx.playMove(moveSlug, slots[attackerSide].pos, slots[defenderSide].pos, TYPE_COLORS[move.type] || "#38bdf8", () => {
     playDamageSfx(mult);
     spawnDamagePopup(slots[defenderSide].pos, dmg, mult, crit);
+    if (attackerSide === "player") {
+      matchStats.totalDamage += dmg;
+      if (crit && mult > 0) matchStats.crits++;
+      if (mult >= 2) matchStats.superHits++;
+    }
     if (dmg > 0) slots[defenderSide].hitTimer = 0.28;
     defender.hp = Math.max(0, defender.hp - dmg);
     updateHud();
@@ -1517,6 +1592,7 @@ function performAttack(attackerSide, move, onDone) {
     else if (mult >= 2) showToast(`Super effective! (-${dmg})`, "super");
 
     if (defender.hp === 0) {
+      if (defenderSide === "foe") matchStats.kos++;
       playFaintSfx();
       const defEntry = getRosterEntry(defender.name);
       const faintCry = defender.cry || (defEntry?.id
@@ -1560,6 +1636,7 @@ function performAttack(attackerSide, move, onDone) {
 
 function executeTurn(playerMove) {
   if (busy || battleOver || !slots.player.data || !slots.foe.data || playerMove.pp <= 0) return;
+  matchStats.turns++;
   busy = true;
   updateHud();
 
@@ -1714,6 +1791,7 @@ document.getElementById("btn-log")?.addEventListener("click", () => {
 document.getElementById("btn-close-log")?.addEventListener("click", () => {
   document.getElementById("battle-log")?.classList.add("hidden");
 });
+document.getElementById("btn-theme")?.addEventListener("click", cycleStadiumTheme);
 
 function prefetchTeam(team) {
   team.forEach((m) => {
@@ -1731,6 +1809,7 @@ function start6v6Battle(pNames, fNames) {
   busy = true;
   menuLocked = true;
   forcedSwitchActive = false;
+  matchStats = { turns: 0, kos: 0, crits: 0, superHits: 0, totalDamage: 0, switches: 0 };
   document.getElementById("switch-modal").classList.add("hidden");
   document.getElementById("result-modal").classList.add("hidden");
   document.getElementById("home-screen").classList.add("hidden");
@@ -1811,6 +1890,11 @@ function launchCurrentModeBattle() {
     const { trainerName, team } = pickTowerTeam(towerFloor);
     currentRivalName = trainerName;
     lastFoeNames = team.slice(0, 6);
+    // Automatically morph the single stadium theme as you climb the Battle Tower!
+    themeIdx = towerFloor >= 6 ? 2 : towerFloor >= 3 ? 1 : 0;
+    currentTheme = STADIUM_THEMES[themeIdx];
+    const tBtn = document.getElementById("btn-theme");
+    if (tBtn) tBtn.textContent = currentTheme.label;
     showToast(`Floor ${towerFloor}: ${trainerName} challenges you!`);
   } else {
     currentRivalName = currentMode === "3v3" ? "Quick Rival" : "Random Rival";
@@ -1836,6 +1920,7 @@ const goHome = () => {
   battleOver = false;
   busy = false;
   forcedSwitchActive = false;
+  matchStats = { turns: 0, kos: 0, crits: 0, superHits: 0, totalDamage: 0, switches: 0 };
   document.getElementById("switch-modal").classList.add("hidden");
   document.getElementById("result-modal").classList.add("hidden");
   document.getElementById("home-screen").classList.remove("hidden");
@@ -1989,16 +2074,32 @@ function animate() {
 
   moveVfx.update(dt, t);
 
+  // Smooth live transition of stadium theme right inside the single battle arena!
+  const lerpK = 0.04;
+  skyUniforms.uHorizon.value.lerp(_tCol.setHex(currentTheme.horizon), lerpK);
+  skyUniforms.uMid.value.lerp(_tCol.setHex(currentTheme.mid), lerpK);
+  skyUniforms.uZenith.value.lerp(_tCol.setHex(currentTheme.zenith), lerpK);
+  skyUniforms.uAurora1.value.lerp(_tCol.setHex(currentTheme.aurora1), lerpK);
+  skyUniforms.uAurora2.value.lerp(_tCol.setHex(currentTheme.aurora2), lerpK);
+  floorUniforms.uBase.value.lerp(_tCol.setHex(currentTheme.floorBase), lerpK);
+  wall.material.color.lerp(_tCol.setHex(currentTheme.wall), lerpK);
+  scene.fog.color.lerp(_tCol.setHex(currentTheme.fog), lerpK);
+  keyLight.color.lerp(_tCol.setHex(currentTheme.keyCol), lerpK);
+  keyLight.intensity += (currentTheme.keyInt - keyLight.intensity) * lerpK;
+  starsMat.opacity += (currentTheme.starsOpacity + Math.sin(t * 1.4) * 0.08 - starsMat.opacity) * lerpK;
+
   // Stadium, GLSL shaders & starry sky idle animations
   skyUniforms.uTime.value = t;
   floorUniforms.uTime.value = t;
   if (slots.player.data?.types?.[0]) floorUniforms.uPlayerCol.value.set(TYPE_COLORS[slots.player.data.types[0]] || "#38bdf8");
   if (slots.foe.data?.types?.[0]) floorUniforms.uFoeCol.value.set(TYPE_COLORS[slots.foe.data.types[0]] || "#facc15");
   ledBannerTex.offset.x = t * 0.06;
-  arches.forEach((arch, i) => { arch.material.opacity = 0.55 + Math.sin(t * 2.2 + i * 0.55) * 0.35; });
+  arches.forEach((arch, i) => {
+    arch.material.color.lerp(_tCol.setHex(currentTheme.arch), lerpK);
+    arch.material.opacity = 0.55 + Math.sin(t * 2.2 + i * 0.55) * 0.35;
+  });
   motes.rotation.y = t * 0.04;
   stars.rotation.y = t * 0.008;
-  starsMat.opacity = 0.8 + Math.sin(t * 1.4) * 0.12;
 
   for (const b of discoBeams) {
     b.mesh.rotation.x = Math.sin(t * b.speed + b.phase) * 0.26;

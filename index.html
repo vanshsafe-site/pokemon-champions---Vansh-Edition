@@ -113,11 +113,13 @@
       </div>
     </main>
 
-    <!-- Victory / Defeat Modal (strict 1v1 stop) -->
+    <!-- Victory / Defeat Modal with Match Stats & Tower Medals -->
     <div id="result-modal" class="result-modal hidden">
       <div class="result-card">
+        <div id="result-badge" class="result-badge hidden"></div>
         <div id="result-title" class="result-title">VICTORY!</div>
-        <div id="result-sub" class="result-sub">You won the 1v1 battle.</div>
+        <div id="result-sub" class="result-sub">You won the battle.</div>
+        <div id="result-stats" class="result-stats"></div>
         <div class="result-actions">
           <button id="btn-retry" class="start-btn small">Retry</button>
           <button id="btn-back-home" class="icon-pill lg">Home</button>
@@ -129,6 +131,7 @@
     <div class="top-left-controls">
       <button id="btn-music" class="icon-pill" title="Toggle Battle Music">Music: OFF</button>
       <button id="btn-home" class="icon-pill" title="Return to Pokémon Select">Home</button>
+      <button id="btn-theme" class="icon-pill" title="Transition Stadium Theme">Arena: Aurora</button>
       <button id="btn-log" class="icon-pill" title="Toggle Battle Log">Log</button>
       <span id="tower-hud-pill" class="tower-hud-pill hidden">Floor 1 • Streak 0</span>
     </div>
