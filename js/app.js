@@ -1392,7 +1392,6 @@ function endBattle(playerWon) {
   battleOver = true;
   busy = false;
   forcedSwitchActive = false;
-  matchStats = { turns: 0, kos: 0, crits: 0, superHits: 0, totalDamage: 0, switches: 0 };
   document.getElementById("switch-modal").classList.add("hidden");
   const pAlive = playerBattleTeam.filter((m) => !m.fainted).length;
   const fAlive = foeBattleTeam.filter((m) => !m.fainted).length;
@@ -1407,11 +1406,13 @@ function endBattle(playerWon) {
         bestStreak = towerStreak;
         localStorage.setItem(BEST_STREAK_KEY, String(bestStreak));
       }
+      const clearedFloor = towerFloor;
       towerFloor++;
-      title.textContent = `FLOOR ${towerFloor - 1} CLEARED!`;
+      title.textContent = `FLOOR ${clearedFloor} CLEARED!`;
       title.classList.remove("defeat");
       sub.textContent = `Defeated ${currentRivalName}! Streak: ${towerStreak} • Best: ${bestStreak}`;
-      retryBtn.textContent = `Next Floor (#${towerFloor}) →`;
+      retryBtn.textContent = `Next Battle (Floor ${towerFloor}) →`;
+      retryBtn.dataset.action = "next-tower";
     } else {
       const endedStreak = towerStreak;
       towerStreak = 0;
@@ -1420,6 +1421,7 @@ function endBattle(playerWon) {
       title.classList.add("defeat");
       sub.textContent = `Defeated by ${currentRivalName}. Streak: ${endedStreak} • Best: ${bestStreak}`;
       retryBtn.textContent = "Restart Tower";
+      retryBtn.dataset.action = "restart-tower";
     }
   } else {
     title.textContent = playerWon ? "VICTORY!" : "DEFEAT!";
@@ -1429,6 +1431,7 @@ function endBattle(playerWon) {
       ? `You won the ${label} battle! Remaining Pokémon: ${pAlive} - ${fAlive}`
       : `Your entire team fainted! Final score: ${pAlive} - ${fAlive}`;
     retryBtn.textContent = "Retry";
+    retryBtn.dataset.action = "retry";
   }
 
   const badgeEl = document.getElementById("result-badge");
@@ -1909,8 +1912,10 @@ function launchCurrentModeBattle() {
 
 document.getElementById("btn-start-battle").addEventListener("click", launchCurrentModeBattle);
 
-document.getElementById("btn-retry").addEventListener("click", () => {
-  if (currentMode === "tower") {
+document.getElementById("btn-retry").addEventListener("click", (e) => {
+  const action = e.currentTarget.dataset.action || "retry";
+  if (currentMode === "tower" || action === "next-tower" || action === "restart-tower") {
+    document.getElementById("result-modal").classList.add("hidden");
     launchCurrentModeBattle();
     return;
   }
