@@ -1,5 +1,5 @@
-// Bespoke Realistic 3D Move VFX Engine for Pokémon Champions 3D
-// Covers every signature move across Greninja, Charizard, Pikachu, Dragonite, Scizor, and Infernape.
+// Bespoke Realistic 3D Move VFX Engine — Load (Charge) -> Fire -> Impact
+// Each move has its own unique 3D shape, charge anticipation, travel/fire style, and animation timing.
 
 import * as THREE from "../lib/three/three.module.min.js";
 
@@ -48,16 +48,20 @@ export function createMoveVfxSystem(scene, camera, onShake) {
     if (onShake) onShake(intensity, duration);
   }
 
-  function spawnFlash(pos, colorHex, size = 0.5, life = 0.26) {
+  function schedule(delayMs, fn) {
+    setTimeout(fn, Math.max(0, delayMs));
+  }
+
+  function spawnFlash(pos, colorHex, size = 0.5, life = 0.26, scaleEnd = 3.0) {
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(size, 16, 16),
       new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     mesh.position.copy(pos);
-    addItem({ type: "scaleFade", mesh, life: 0, maxLife: life, scaleEnd: 3.0 });
+    addItem({ type: "scaleFade", mesh, life: 0, maxLife: life, scaleEnd });
   }
 
-  function spawnRing(pos, colorHex, inner = 0.25, outer = 0.45, life = 0.36, flatGround = false, scaleEnd = 3.2) {
+  function spawnRing(pos, colorHex, inner = 0.25, outer = 0.45, life = 0.36, flatGround = false, scaleEnd = 3.2, delay = 0) {
     const mesh = new THREE.Mesh(
       new THREE.RingGeometry(inner, outer, 36),
       new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
@@ -65,7 +69,7 @@ export function createMoveVfxSystem(scene, camera, onShake) {
     mesh.position.copy(pos);
     if (flatGround) mesh.rotation.x = -Math.PI / 2;
     else mesh.lookAt(camera.position);
-    addItem({ type: "scaleFade", mesh, life: 0, maxLife: life, scaleEnd });
+    addItem({ type: "scaleFade", mesh, delay, life: 0, maxLife: life, scaleEnd });
   }
 
   function spawnSparks(pos, colorHex, count = 14, speed = 4.2, gravity = 6.5, size = 0.08, life = 0.45) {
@@ -111,16 +115,10 @@ export function createMoveVfxSystem(scene, camera, onShake) {
       }
       pts.push(p);
     }
-    const geo = new THREE.BufferGeometry().setFromPoints(pts);
-    const mat = new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 1 });
-    const line = new THREE.Line(geo, mat);
-    addItem({ type: "fade", mesh: line, life: 0, maxLife: life });
-
-    // Glowing core tube for thickness
     const curve = new THREE.CatmullRomCurve3(pts);
     const tube = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, segments * 2, 0.045, 6, false),
-      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.TubeGeometry(curve, segments * 2, 0.05, 6, false),
+      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     addItem({ type: "fade", mesh: tube, life: 0, maxLife: life });
   }
@@ -135,517 +133,639 @@ export function createMoveVfxSystem(scene, camera, onShake) {
     addItem({ type: "slash", mesh, delay, life: 0, maxLife: life });
   }
 
-  function scheduleHit(delayMs, fn) {
-    setTimeout(fn, Math.max(0, delayMs));
+  /**
+   * LOAD / CHARGE PHASE — runs at the attacker's position before firing!
+   * Gives every move clear anticipation timing (loadMs) and its own charging silhouette.
+   */
+  function spawnLoadCharge(center, groundPos, colorHex, style = "orb", loadMs = 360) {
+    const sec = Math.max(0.18, loadMs / 1000);
+
+    // Stage aura ring pulses under attacker
+    spawnRing(new THREE.Vector3(groundPos.x, 0.19, groundPos.z), colorHex, 0.85, 1.05, sec, true, 1.35);
+
+    if (style === "orb" || style === "beam") {
+      // Growing glowing core orb pulling particles inward
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 16, 16),
+        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      orb.position.copy(center);
+      addItem({ type: "chargeGrow", mesh: orb, life: 0, maxLife: sec, scaleEnd: style === "beam" ? 2.6 : 1.9 });
+
+      const inner = new THREE.Mesh(
+        new THREE.SphereGeometry(0.09, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      inner.position.copy(center);
+      addItem({ type: "chargeGrow", mesh: inner, life: 0, maxLife: sec, scaleEnd: 2.1 });
+
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        const from = center.clone().add(new THREE.Vector3(Math.cos(ang) * 1.15, (Math.random() - 0.5) * 0.9, Math.sin(ang) * 1.15));
+        spawnSpritePuff(from, center, colorHex, 0.22, 0.08, sec * 0.95, i * 0.015);
+      }
+    } else if (style === "spiral") {
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.75, 0.04, 8, 24),
+          new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        ring.position.copy(center).add(new THREE.Vector3(0, -0.35 + i * 0.14, 0));
+        ring.rotation.x = Math.PI / 2 + Math.sin(ang) * 0.25;
+        addItem({ type: "chargeShrink", mesh: ring, life: 0, maxLife: sec, scaleStart: 1.5 });
+      }
+    } else if (style === "electric") {
+      spawnFlash(center, colorHex, 0.35, sec, 2.0);
+      for (let i = 0; i < 4; i++) {
+        schedule(i * (loadMs / 4), () => {
+          const a = center.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 1.2));
+          spawnLightningBolt(center, a, i % 2 === 0 ? 0xfef08a : 0xffffff, 0.14, 0.28, 5);
+        });
+      }
+    } else if (style === "ground") {
+      // Rising tectonic ring + pebbles vibrating around attacker
+      spawnRing(new THREE.Vector3(groundPos.x, 0.2, groundPos.z), colorHex, 0.4, 0.75, sec, true, 2.4);
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        const pebble = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.11, 0),
+          new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 })
+        );
+        pebble.position.set(groundPos.x + Math.cos(ang) * 0.85, 0.16, groundPos.z + Math.sin(ang) * 0.85);
+        addItem({ type: "physics", mesh: pebble, vel: new THREE.Vector3(0, 1.8 + Math.random(), 0), gravity: 4.5, life: 0, maxLife: sec });
+      }
+    } else if (style === "blades") {
+      // Crossing glint bars charging up
+      const g = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.28, 0),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending })
+      );
+      g.position.copy(center);
+      g.scale.set(2.8, 0.15, 0.15);
+      addItem({ type: "chargeGrow", mesh: g, life: 0, maxLife: sec, scaleEnd: 1.5 });
+      spawnBladeSlash(center, colorHex, 0.4, 0.9, sec);
+    } else if (style === "flame") {
+      for (let i = 0; i < 10; i++) {
+        const ang = (i / 10) * Math.PI * 2;
+        const base = new THREE.Vector3(groundPos.x + Math.cos(ang) * 0.75, 0.25, groundPos.z + Math.sin(ang) * 0.75);
+        spawnSpritePuff(base, center.clone().add(new THREE.Vector3(0, 0.6, 0)), i % 2 === 0 ? 0xfef08a : 0xf97316, 0.3, 0.85, sec, i * 0.015);
+      }
+    } else if (style === "quick") {
+      // Snappy wind compression ring
+      spawnRing(center, 0xffffff, 0.65, 0.8, sec, false, 0.35);
+    }
   }
 
-  function playMove(moveSlug, fromPos, toPos, fallbackColorHex, onHit) {
+  function makeShurikenMesh(colorHex = 0x38bdf8) {
+    const g = new THREE.Group();
+    const star1 = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.3, 0),
+      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending })
+    );
+    star1.scale.set(1.3, 0.15, 0.42);
+    const star2 = star1.clone();
+    star2.rotation.y = Math.PI / 2;
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
+    g.add(star1, star2, core);
+    return g;
+  }
+
+  function playMove(moveSlug, fromPos, toPos, fallbackColorHex, onHit, meta = {}) {
     const start = fromPos.clone().add(new THREE.Vector3(0, 1.05, 0));
     const end = toPos.clone().add(new THREE.Vector3(0, 1.05, 0));
     const dir = end.clone().sub(start).normalize();
     const dist = start.distanceTo(end);
 
     switch (moveSlug) {
+      // ── PRIORITY / QUICK STRIKES (Fast Load: 160–220ms) ──
       case "water-shuriken": {
-        for (let i = 0; i < 5; i++) {
-          const g = new THREE.Group();
-          const star1 = new THREE.Mesh(
-            new THREE.OctahedronGeometry(0.28, 0),
-            new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending })
-          );
-          star1.scale.set(1.25, 0.16, 0.42);
-          const star2 = star1.clone();
-          star2.rotation.y = Math.PI / 2;
-          const core = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
-          g.add(star1, star2, core);
-          g.position.copy(start);
-          addItem({
-            type: "spinTravel", mesh: g, start: start.clone(),
-            end: end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.35, (Math.random() - 0.5) * 0.3, 0)),
-            delay: i * 0.085, life: 0, maxLife: 0.28, spinY: 28,
-            onEnd: () => {
-              spawnRing(end, 0x38bdf8, 0.18, 0.32, 0.26, false, 2.2);
-              spawnSparks(end, 0x7dd3fc, 6, 3.0, 5, 0.05, 0.3);
-            },
-          });
-        }
-        scheduleHit(420, () => { shake(0.18, 0.25); if (onHit) onHit(); });
-        break;
-      }
-
-      case "ice-beam": {
-        const beamPts = [];
-        for (let i = 0; i <= 10; i++) {
-          const p = new THREE.Vector3().lerpVectors(start, end, i / 10);
-          if (i > 0 && i < 10) { p.x += (Math.random() - 0.5) * 0.22; p.y += (Math.random() - 0.5) * 0.22; }
-          beamPts.push(p);
-        }
-        const curve = new THREE.CatmullRomCurve3(beamPts);
-        const beam = new THREE.Mesh(
-          new THREE.TubeGeometry(curve, 24, 0.11, 10, false),
-          new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
-        );
-        const core = new THREE.Mesh(
-          new THREE.TubeGeometry(curve, 24, 0.045, 8, false),
-          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false })
-        );
-        addItem({ type: "fade", mesh: beam, life: 0, maxLife: 0.55 });
-        addItem({ type: "fade", mesh: core, life: 0, maxLife: 0.5 });
-
-        // Ice crystals erupting around defender
-        scheduleHit(180, () => {
-          for (let i = 0; i < 8; i++) {
-            const ang = (i / 8) * Math.PI * 2;
-            const spike = new THREE.Mesh(
-              new THREE.ConeGeometry(0.18, 1.35, 5),
-              new THREE.MeshStandardMaterial({ color: 0xa5f3fc, emissive: 0x22d3ee, emissiveIntensity: 0.6, transparent: true, opacity: 0.85, roughness: 0.15, metalness: 0.2 })
-            );
-            spike.position.set(toPos.x + Math.cos(ang) * 0.85, 0.55, toPos.z + Math.sin(ang) * 0.85);
-            spike.rotation.set((Math.random() - 0.5) * 0.4, ang, (Math.random() - 0.5) * 0.4);
-            addItem({ type: "spike", mesh: spike, life: 0, maxLife: 0.65 });
+        const load = 220;
+        spawnLoadCharge(start, fromPos, 0x38bdf8, "spiral", load);
+        schedule(load, () => {
+          for (let i = 0; i < 5; i++) {
+            const g = makeShurikenMesh(0x38bdf8);
+            g.position.copy(start);
+            addItem({
+              type: "spinTravel", mesh: g, start: start.clone(),
+              end: end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.35, (Math.random() - 0.5) * 0.3, 0)),
+              delay: i * 0.09, life: 0, maxLife: 0.28, spinY: 30,
+              onEnd: () => {
+                spawnRing(end, 0x38bdf8, 0.18, 0.32, 0.26, false, 2.2);
+                spawnSparks(end, 0x7dd3fc, 6, 3.0, 5, 0.05, 0.3);
+              },
+            });
           }
-          spawnSparks(end, 0xe0f2fe, 16, 3.8, 4, 0.07, 0.5);
-          shake(0.16, 0.25);
-          if (onHit) onHit();
+          schedule(480, () => { shake(0.2, 0.25); if (onHit) onHit(); });
         });
         break;
       }
 
-      case "dark-pulse": {
-        for (let i = 0; i < 4; i++) {
-          const torus = new THREE.Mesh(
-            new THREE.TorusGeometry(0.45, 0.09, 12, 32),
-            new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x6b21a8 : 0x1e1b4b, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
-          );
-          torus.position.copy(start);
-          torus.lookAt(end);
-          addItem({ type: "ringTravel", mesh: torus, start: start.clone(), end: end.clone(), delay: i * 0.09, life: 0, maxLife: 0.42, scaleEnd: 2.6 });
-        }
-        for (let i = 0; i < 12; i++) {
-          spawnSpritePuff(start, end.clone().add(new THREE.Vector3((Math.random()-0.5)*0.7,(Math.random()-0.5)*0.5,0)), 0x581c87, 0.35, 1.1, 0.45, i * 0.03, false);
-        }
-        scheduleHit(460, () => {
-          spawnRing(end, 0xa855f7, 0.2, 0.45, 0.38, false, 3.4);
-          spawnSparks(end, 0x9333ea, 14, 3.8, 2, 0.07, 0.42);
-          shake(0.22, 0.3);
-          if (onHit) onHit();
+      case "quick-attack":
+      case "aqua-jet":
+      case "ice-shard":
+      case "shadow-sneak":
+      case "sucker-punch":
+      case "mach-punch": {
+        const colMap = {
+          "quick-attack": 0xffffff,
+          "aqua-jet": 0x38bdf8,
+          "ice-shard": 0xa5f3fc,
+          "shadow-sneak": 0x6b21a8,
+          "sucker-punch": 0x475569,
+          "mach-punch": 0xef4444,
+        };
+        const col = colMap[moveSlug] || fallbackColorHex;
+        const load = 180;
+        spawnLoadCharge(start, fromPos, col, "quick", load);
+        schedule(load, () => {
+          const shape = moveSlug === "ice-shard"
+            ? new THREE.ConeGeometry(0.16, 0.85, 5)
+            : new THREE.OctahedronGeometry(0.26, 0);
+          const proj = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending }));
+          proj.position.copy(start);
+          proj.lookAt(end);
+          if (moveSlug === "ice-shard") proj.rotateX(Math.PI / 2);
+          addItem({ type: "spinTravel", mesh: proj, start: start.clone(), end: end.clone(), delay: 0, life: 0, maxLife: 0.18, spinY: moveSlug === "ice-shard" ? 0 : 12 });
+          spawnRing(start.clone().lerp(end, 0.45), 0xffffff, 0.14, 0.26, 0.22, false, 2.8);
+          schedule(190, () => {
+            spawnFlash(end, col, 0.5, 0.22);
+            spawnSparks(end, col, 14, 4.6, 4, 0.065, 0.36);
+            shake(0.22, 0.24);
+            if (onHit) onHit();
+          });
         });
         break;
       }
 
-      case "hydro-pump": {
-        // High-pressure pressurized torrent cylinder with scrolling water texture
-        WATER_TEX.needsUpdate = true;
-        const outerGeo = new THREE.CylinderGeometry(0.32, 0.22, dist, 20, 1, true);
-        outerGeo.rotateX(Math.PI / 2);
-        const outer = new THREE.Mesh(
-          outerGeo,
-          new THREE.MeshBasicMaterial({ map: WATER_TEX, color: 0x38bdf8, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-        );
-        outer.position.copy(start).lerp(end, 0.5);
-        outer.lookAt(end);
-
-        const innerGeo = new THREE.CylinderGeometry(0.16, 0.1, dist, 16, 1, true);
-        innerGeo.rotateX(Math.PI / 2);
-        const inner = new THREE.Mesh(
-          innerGeo,
-          new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
-        );
-        inner.position.copy(start).lerp(end, 0.5);
-        inner.lookAt(end);
-
-        addItem({ type: "waterBeam", mesh: outer, life: 0, maxLife: 0.62 });
-        addItem({ type: "fade", mesh: inner, life: 0, maxLife: 0.58 });
-
-        for (let i = 0; i < 20; i++) {
-          spawnSpritePuff(start, end.clone().add(new THREE.Vector3((Math.random()-0.5)*0.6,(Math.random()-0.5)*0.6,0)), i % 2 === 0 ? 0x0ea5e9 : 0xe0f2fe, 0.45, 1.35, 0.42, i * 0.02);
-        }
-        scheduleHit(240, () => {
-          spawnRing(end, 0x7dd3fc, 0.25, 0.55, 0.4, false, 3.8);
-          spawnSparks(end, 0xbae6fd, 22, 4.8, 7.5, 0.075, 0.52);
-          shake(0.32, 0.4);
-          if (onHit) onHit();
+      case "bullet-punch": {
+        const load = 220;
+        spawnLoadCharge(start, fromPos, 0xcbd5e1, "blades", load);
+        schedule(load, () => {
+          for (let i = 0; i < 6; i++) {
+            const bullet = new THREE.Mesh(
+              new THREE.SphereGeometry(0.18, 12, 12),
+              new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.15, emissive: 0x94a3b8, emissiveIntensity: 0.4 })
+            );
+            bullet.position.copy(start);
+            addItem({
+              type: "spinTravel", mesh: bullet, start: start.clone(),
+              end: end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.45, (Math.random() - 0.5) * 0.4, 0)),
+              delay: i * 0.06, life: 0, maxLife: 0.19, spinY: 10,
+              onEnd: () => spawnRing(end, 0xe2e8f0, 0.1, 0.22, 0.2, false, 2.0),
+            });
+          }
+          schedule(380, () => {
+            spawnSparks(end, 0xffffff, 16, 4.6, 6, 0.06, 0.38);
+            shake(0.26, 0.28);
+            if (onHit) onHit();
+          });
         });
         break;
       }
 
-      case "flamethrower": {
-        const colors = [0xfef08a, 0xfb923c, 0xf97316, 0xef4444];
-        for (let i = 0; i < 28; i++) {
-          const jitterEnd = end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.55, (Math.random() - 0.5) * 0.55, (Math.random() - 0.5) * 0.55));
-          spawnSpritePuff(start, jitterEnd, colors[i % colors.length], 0.32, 1.25, 0.42, i * 0.018);
-        }
-        // Subtle dark smoke tail
-        for (let i = 0; i < 8; i++) {
-          spawnSpritePuff(start.clone().lerp(end, 0.4), end.clone().add(new THREE.Vector3(0, 0.8 + Math.random() * 0.5, 0)), 0x1f2937, 0.4, 1.5, 0.65, 0.15 + i * 0.04, false);
-        }
-        scheduleHit(360, () => {
-          spawnFlash(end, 0xf97316, 0.55, 0.32);
-          spawnSparks(end, 0xfacc15, 18, 4.4, 3.5, 0.065, 0.5);
-          shake(0.24, 0.32);
-          if (onHit) onHit();
-        });
-        break;
-      }
-
-      case "air-slash": {
-        for (let i = 0; i < 3; i++) {
-          const blade = new THREE.Mesh(
-            new THREE.TorusGeometry(0.65, 0.06, 8, 24, Math.PI * 0.8),
-            new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
-          );
-          blade.position.copy(start);
-          blade.lookAt(end);
-          blade.rotation.z = (i - 1) * 0.7;
-          addItem({ type: "ringTravel", mesh: blade, start: start.clone(), end: end.clone(), delay: i * 0.08, life: 0, maxLife: 0.28, scaleEnd: 1.8 });
-        }
-        scheduleHit(320, () => {
-          spawnBladeSlash(end, 0xbae6fd, 0.6, 1.1, 0.3);
-          spawnSparks(end, 0xffffff, 12, 3.8, 2, 0.05, 0.34);
-          shake(0.18, 0.22);
-          if (onHit) onHit();
-        });
-        break;
-      }
-
-      case "dragon-pulse": {
-        // Serpentine twin spiral ribbons + glowing dragon energy orb
-        const ptsA = [], ptsB = [];
-        for (let i = 0; i <= 28; i++) {
-          const t = i / 28;
-          const base = new THREE.Vector3().lerpVectors(start, end, t);
-          const up = new THREE.Vector3(0, 1, 0);
-          const side = new THREE.Vector3().crossVectors(dir, up).normalize();
-          const ang = t * Math.PI * 5;
-          const amp = 0.42 * Math.sin(t * Math.PI);
-          ptsA.push(base.clone().addScaledVector(side, Math.cos(ang) * amp).addScaledVector(up, Math.sin(ang) * amp));
-          ptsB.push(base.clone().addScaledVector(side, -Math.cos(ang) * amp).addScaledVector(up, -Math.sin(ang) * amp));
-        }
-        const ribA = new THREE.Mesh(
-          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ptsA), 36, 0.09, 8, false),
-          new THREE.MeshBasicMaterial({ color: 0x818cf8, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
-        );
-        const ribB = new THREE.Mesh(
-          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ptsB), 36, 0.09, 8, false),
-          new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
-        );
-        addItem({ type: "fade", mesh: ribA, life: 0, maxLife: 0.62 });
-        addItem({ type: "fade", mesh: ribB, life: 0, maxLife: 0.62 });
-
-        // Dragon energy orb racing down the spiral
-        const orb = new THREE.Mesh(
-          new THREE.SphereGeometry(0.42, 16, 16),
-          new THREE.MeshBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending })
-        );
-        orb.position.copy(start);
-        addItem({ type: "spinTravel", mesh: orb, start: start.clone(), end: end.clone(), delay: 0, life: 0, maxLife: 0.38, spinY: 14 });
-
-        scheduleHit(360, () => {
-          spawnFlash(end, 0xe879f9, 0.6, 0.34);
-          spawnRing(end, 0x6366f1, 0.25, 0.55, 0.42, false, 3.8);
-          spawnSparks(end, 0xa855f7, 20, 4.5, 2, 0.075, 0.48);
-          shake(0.3, 0.38);
-          if (onHit) onHit();
-        });
-        break;
-      }
-
+      // ── HEAVY BEAM & ENERGY MOVES (Long Load: 550–850ms) ──
       case "solar-beam": {
-        // Golden charge orb above attacker -> blinding emerald-gold beam
-        const chargePos = start.clone().add(new THREE.Vector3(0, 1.35, 0));
-        spawnFlash(chargePos, 0xfef08a, 0.45, 0.38);
-        scheduleHit(240, () => {
-          const beamGeo = new THREE.CylinderGeometry(0.28, 0.28, dist, 20);
+        const load = 820;
+        spawnLoadCharge(start.clone().add(new THREE.Vector3(0, 1.0, 0)), fromPos, 0xfef08a, "beam", load);
+        schedule(load, () => {
+          const beamGeo = new THREE.CylinderGeometry(0.32, 0.32, dist, 20);
           beamGeo.rotateX(Math.PI / 2);
-          const beam = new THREE.Mesh(
-            beamGeo,
-            new THREE.MeshBasicMaterial({ color: 0xa3e635, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
-          );
+          const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: 0xa3e635, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
           beam.position.copy(start).lerp(end, 0.5);
           beam.lookAt(end);
-          const coreGeo = new THREE.CylinderGeometry(0.13, 0.13, dist, 16);
+          const coreGeo = new THREE.CylinderGeometry(0.14, 0.14, dist, 16);
           coreGeo.rotateX(Math.PI / 2);
-          const core = new THREE.Mesh(
-            coreGeo,
-            new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false })
-          );
+          const core = new THREE.Mesh(coreGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }));
           core.position.copy(start).lerp(end, 0.5);
           core.lookAt(end);
-          addItem({ type: "fade", mesh: beam, life: 0, maxLife: 0.52 });
-          addItem({ type: "fade", mesh: core, life: 0, maxLife: 0.48 });
-
-          spawnFlash(end, 0xfef08a, 0.72, 0.36);
-          spawnRing(end, 0x84cc16, 0.3, 0.65, 0.42, false, 4.0);
-          spawnSparks(end, 0xfde047, 22, 5.0, 2, 0.08, 0.5);
-          shake(0.35, 0.42);
-          if (onHit) onHit();
-        });
-        break;
-      }
-
-      case "thunderbolt": {
-        const sky = end.clone().add(new THREE.Vector3(0, 7.5, 0));
-        for (let i = 0; i < 4; i++) {
-          scheduleHit(i * 60, () => {
-            spawnLightningBolt(sky, end, i % 2 === 0 ? 0xfef08a : 0xffffff, 0.24, 0.85, 10);
-          });
-        }
-        scheduleHit(120, () => {
-          spawnFlash(end, 0xfef08a, 0.65, 0.3);
-          spawnRing(new THREE.Vector3(toPos.x, 0.2, toPos.z), 0xfacc15, 0.25, 0.48, 0.38, true, 3.2);
-          spawnSparks(end, 0xfde047, 20, 5.2, 5, 0.07, 0.42);
-          shake(0.3, 0.36);
-          if (onHit) onHit();
-        });
-        break;
-      }
-
-      case "volt-tackle": {
-        spawnFlash(start, 0xfacc15, 0.65, 0.3);
-        const orb = new THREE.Mesh(
-          new THREE.SphereGeometry(0.55, 16, 16),
-          new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending })
-        );
-        orb.position.copy(start);
-        addItem({ type: "spinTravel", mesh: orb, start: start.clone(), end: end.clone(), delay: 0, life: 0, maxLife: 0.3, spinY: 20 });
-        for (let i = 0; i < 3; i++) {
-          scheduleHit(i * 80, () => spawnLightningBolt(start, end, 0xfef08a, 0.2, 0.55, 8));
-        }
-        scheduleHit(290, () => {
-          spawnFlash(end, 0xffffff, 0.8, 0.34);
-          spawnSparks(end, 0xfacc15, 24, 5.6, 5, 0.08, 0.48);
+          addItem({ type: "fade", mesh: beam, life: 0, maxLife: 0.58 });
+          addItem({ type: "fade", mesh: core, life: 0, maxLife: 0.52 });
+          spawnFlash(end, 0xfef08a, 0.8, 0.38);
+          spawnRing(end, 0x84cc16, 0.3, 0.65, 0.45, false, 4.2);
+          spawnSparks(end, 0xfde047, 24, 5.2, 2, 0.08, 0.55);
           shake(0.38, 0.45);
           if (onHit) onHit();
         });
         break;
       }
 
-      case "iron-tail": {
-        spawnBladeSlash(end, 0xe2e8f0, -0.5, 1.35, 0.34);
-        scheduleHit(120, () => {
-          spawnBladeSlash(end, 0xffffff, 0.3, 1.2, 0.28);
-          spawnSparks(end, 0xcbd5e1, 18, 4.8, 6.5, 0.065, 0.42);
-          shake(0.26, 0.3);
-          if (onHit) onHit();
-        });
-        break;
-      }
-
-      case "quick-attack": {
-        for (let i = 0; i < 8; i++) {
-          spawnSpritePuff(start.clone().add(new THREE.Vector3((Math.random()-0.5)*0.4, (Math.random()-0.5)*0.4, 0)), end, 0xffffff, 0.18, 0.55, 0.16, i * 0.015);
-        }
-        scheduleHit(140, () => {
-          spawnFlash(end, 0xffffff, 0.45, 0.2);
-          spawnRing(end, 0xf8fafc, 0.15, 0.3, 0.24, false, 2.8);
-          shake(0.14, 0.18);
-          if (onHit) onHit();
-        });
-        break;
-      }
-
-      case "outrage": {
-        const pillar = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.05, 0.7, 5.5, 20, 1, true),
-          new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-        );
-        pillar.position.set(toPos.x, 2.6, toPos.z);
-        addItem({ type: "fade", mesh: pillar, life: 0, maxLife: 0.65 });
-        for (let i = 0; i < 16; i++) {
-          const p = new THREE.Vector3(toPos.x + (Math.random()-0.5)*1.2, 0.2, toPos.z + (Math.random()-0.5)*1.2);
-          spawnSpritePuff(p, p.clone().add(new THREE.Vector3(0, 3.4, 0)), i % 2 === 0 ? 0xdc2626 : 0x6366f1, 0.4, 1.3, 0.55, i * 0.025);
-        }
-        scheduleHit(220, () => {
-          spawnRing(new THREE.Vector3(toPos.x, 0.2, toPos.z), 0xf43f5e, 0.3, 0.65, 0.45, true, 4.0);
-          spawnSparks(end, 0xfb7185, 22, 5.2, 3, 0.08, 0.5);
-          shake(0.42, 0.48);
-          if (onHit) onHit();
-        });
-        break;
-      }
-
-      case "extreme-speed": {
-        spawnRing(start.clone().lerp(end, 0.35), 0xfef08a, 0.25, 0.45, 0.26, false, 3.5);
-        for (let i = 0; i < 10; i++) {
-          spawnSpritePuff(start, end, i % 2 === 0 ? 0xffffff : 0xfde047, 0.25, 0.75, 0.18, i * 0.012);
-        }
-        scheduleHit(150, () => {
-          spawnFlash(end, 0xfef08a, 0.6, 0.24);
-          spawnBladeSlash(end, 0xffffff, 0.15, 1.4, 0.26);
-          shake(0.28, 0.28);
-          if (onHit) onHit();
-        });
-        break;
-      }
-
-      case "earthquake": {
-        // Massive camera shake + concentric tectonic ground rings + erupting 3D earthen rocks!
-        shake(0.55, 0.85);
-        for (let i = 0; i < 4; i++) {
-          scheduleHit(i * 120, () => {
-            spawnRing(new THREE.Vector3(toPos.x, 0.18, toPos.z), i % 2 === 0 ? 0xd97706 : 0x92400e, 0.35, 0.72, 0.55, true, 4.6 + i * 0.6);
+      case "hydro-pump": {
+        const load = 480;
+        spawnLoadCharge(start, fromPos, 0x0ea5e9, "spiral", load);
+        schedule(load, () => {
+          WATER_TEX.needsUpdate = true;
+          const outerGeo = new THREE.CylinderGeometry(0.34, 0.22, dist, 20, 1, true);
+          outerGeo.rotateX(Math.PI / 2);
+          const outer = new THREE.Mesh(outerGeo, new THREE.MeshBasicMaterial({ map: WATER_TEX, color: 0x38bdf8, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+          outer.position.copy(start).lerp(end, 0.5);
+          outer.lookAt(end);
+          const innerGeo = new THREE.CylinderGeometry(0.16, 0.1, dist, 16, 1, true);
+          innerGeo.rotateX(Math.PI / 2);
+          const inner = new THREE.Mesh(innerGeo, new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+          inner.position.copy(start).lerp(end, 0.5);
+          inner.lookAt(end);
+          addItem({ type: "waterBeam", mesh: outer, life: 0, maxLife: 0.65 });
+          addItem({ type: "fade", mesh: inner, life: 0, maxLife: 0.6 });
+          for (let i = 0; i < 20; i++) {
+            spawnSpritePuff(start, end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6, 0)), i % 2 === 0 ? 0x0ea5e9 : 0xe0f2fe, 0.45, 1.35, 0.42, i * 0.02);
+          }
+          schedule(240, () => {
+            spawnRing(end, 0x7dd3fc, 0.25, 0.55, 0.42, false, 3.8);
+            spawnSparks(end, 0xbae6fd, 22, 4.8, 7.5, 0.075, 0.52);
+            shake(0.34, 0.42);
+            if (onHit) onHit();
           });
-        }
-        for (let i = 0; i < 18; i++) {
-          const ang = (i / 18) * Math.PI * 2 + Math.random() * 0.2;
-          const r = 0.6 + Math.random() * 1.45;
-          const rock = new THREE.Mesh(
-            new THREE.DodecahedronGeometry(0.18 + Math.random() * 0.22, 0),
-            new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0x78350f : 0xa16207, roughness: 0.9, metalness: 0.05 })
+        });
+        break;
+      }
+
+      case "dynamax-cannon":
+      case "flash-cannon":
+      case "ice-beam": {
+        const isIce = moveSlug === "ice-beam";
+        const isCanon = moveSlug === "dynamax-cannon";
+        const col = isIce ? 0x67e8f9 : isCanon ? 0xf43f5e : 0xcbd5e1;
+        const load = isCanon ? 650 : 420;
+        spawnLoadCharge(start, fromPos, col, "beam", load);
+        schedule(load, () => {
+          const beamPts = [];
+          for (let i = 0; i <= 10; i++) {
+            const p = new THREE.Vector3().lerpVectors(start, end, i / 10);
+            if (i > 0 && i < 10 && isIce) { p.x += (Math.random() - 0.5) * 0.22; p.y += (Math.random() - 0.5) * 0.22; }
+            beamPts.push(p);
+          }
+          const curve = new THREE.CatmullRomCurve3(beamPts);
+          const radius = isCanon ? 0.26 : 0.12;
+          const beam = new THREE.Mesh(
+            new THREE.TubeGeometry(curve, 24, radius, 12, false),
+            new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
           );
-          rock.position.set(toPos.x + Math.cos(ang) * r, 0.05, toPos.z + Math.sin(ang) * r);
-          const vel = new THREE.Vector3(Math.cos(ang) * 1.1, 3.8 + Math.random() * 2.6, Math.sin(ang) * 1.1);
-          addItem({ type: "rock", mesh: rock, vel, gravity: 11.5, life: 0, maxLife: 0.82 });
-        }
-        // Dust cloud puffs
-        for (let i = 0; i < 12; i++) {
-          const base = new THREE.Vector3(toPos.x + (Math.random()-0.5)*1.8, 0.2, toPos.z + (Math.random()-0.5)*1.8);
-          spawnSpritePuff(base, base.clone().add(new THREE.Vector3(0, 1.3, 0)), 0xb45309, 0.55, 1.65, 0.7, i * 0.03, false);
-        }
-        scheduleHit(260, () => {
-          if (onHit) onHit();
-        });
-        break;
-      }
-
-      case "fire-punch": {
-        const fist = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(0.45, 1),
-          new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending })
-        );
-        fist.position.copy(end);
-        addItem({ type: "scaleFade", mesh: fist, life: 0, maxLife: 0.34, scaleEnd: 2.2 });
-        for (let i = 0; i < 16; i++) {
-          spawnSpritePuff(end.clone().add(new THREE.Vector3((Math.random()-0.5)*0.4,(Math.random()-0.5)*0.4,0)), end.clone().add(new THREE.Vector3((Math.random()-0.5)*1.6, 0.8 + Math.random()*1.2, (Math.random()-0.5)*1.6)), i % 2 === 0 ? 0xfef08a : 0xef4444, 0.35, 1.25, 0.45, i * 0.015);
-        }
-        spawnSparks(end, 0xfb923c, 18, 4.8, 4, 0.07, 0.48);
-        shake(0.32, 0.34);
-        scheduleHit(120, () => { if (onHit) onHit(); });
-        break;
-      }
-
-      case "bullet-punch": {
-        for (let i = 0; i < 6; i++) {
-          const bullet = new THREE.Mesh(
-            new THREE.SphereGeometry(0.18, 12, 12),
-            new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.15, emissive: 0x94a3b8, emissiveIntensity: 0.4 })
+          const core = new THREE.Mesh(
+            new THREE.TubeGeometry(curve, 24, radius * 0.42, 8, false),
+            new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false })
           );
-          bullet.position.copy(start);
-          addItem({
-            type: "spinTravel", mesh: bullet, start: start.clone(),
-            end: end.clone().add(new THREE.Vector3((Math.random()-0.5)*0.45, (Math.random()-0.5)*0.4, 0)),
-            delay: i * 0.055, life: 0, maxLife: 0.18, spinY: 10,
-            onEnd: () => { spawnRing(end, 0xe2e8f0, 0.1, 0.22, 0.2, false, 2.0); },
+          addItem({ type: "fade", mesh: beam, life: 0, maxLife: 0.58 });
+          addItem({ type: "fade", mesh: core, life: 0, maxLife: 0.52 });
+
+          schedule(190, () => {
+            if (isIce) {
+              for (let i = 0; i < 8; i++) {
+                const ang = (i / 8) * Math.PI * 2;
+                const spike = new THREE.Mesh(
+                  new THREE.ConeGeometry(0.18, 1.35, 5),
+                  new THREE.MeshStandardMaterial({ color: 0xa5f3fc, emissive: 0x22d3ee, emissiveIntensity: 0.6, transparent: true, opacity: 0.85, roughness: 0.15, metalness: 0.2 })
+                );
+                spike.position.set(toPos.x + Math.cos(ang) * 0.85, 0.55, toPos.z + Math.sin(ang) * 0.85);
+                spike.rotation.set((Math.random() - 0.5) * 0.4, ang, (Math.random() - 0.5) * 0.4);
+                addItem({ type: "spike", mesh: spike, life: 0, maxLife: 0.65 });
+              }
+            } else {
+              spawnRing(end, col, 0.28, 0.58, 0.42, false, 3.8);
+            }
+            spawnSparks(end, col, 18, 4.4, 4, 0.07, 0.5);
+            shake(isCanon ? 0.4 : 0.2, 0.35);
+            if (onHit) onHit();
           });
-        }
-        scheduleHit(360, () => {
-          spawnSparks(end, 0xffffff, 16, 4.6, 6, 0.06, 0.38);
-          shake(0.24, 0.28);
-          if (onHit) onHit();
         });
         break;
       }
 
-      case "x-scissor": {
-        spawnBladeSlash(end, 0x84cc16, Math.PI * 0.25, 1.45, 0.38);
-        spawnBladeSlash(end, 0xbef264, -Math.PI * 0.25, 1.45, 0.38, 0.08);
-        scheduleHit(180, () => {
-          spawnFlash(end, 0xd9f99d, 0.5, 0.24);
-          spawnSparks(end, 0x84cc16, 18, 4.5, 4, 0.07, 0.42);
-          shake(0.26, 0.3);
-          if (onHit) onHit();
-        });
-        break;
-      }
-
-      case "close-combat": {
-        for (let i = 0; i < 7; i++) {
-          scheduleHit(i * 75, () => {
-            const p = end.clone().add(new THREE.Vector3((Math.random()-0.5)*0.95, (Math.random()-0.5)*0.85, (Math.random()-0.5)*0.5));
-            spawnFlash(p, i % 2 === 0 ? 0xf97316 : 0xef4444, 0.28, 0.2);
-            spawnRing(p, 0xfef08a, 0.12, 0.26, 0.22, false, 2.4);
-            shake(0.18, 0.12);
+      // ── SIGNATURE ORB MOVES (Psystrike, Aura Sphere, Shadow Ball, Focus Blast, Energy Ball, Moonblast, Electro Ball) ──
+      case "psystrike":
+      case "psycho-boost":
+      case "psychic": {
+        const load = 540;
+        spawnLoadCharge(start, fromPos, 0xe879f9, "spiral", load);
+        schedule(load, () => {
+          // Concentric psychic prism rings around target + glowing magenta lance
+          const core = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.48, 1),
+            new THREE.MeshBasicMaterial({ color: 0xd946ef, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending })
+          );
+          core.position.copy(start);
+          addItem({ type: "spinTravel", mesh: core, start: start.clone(), end: end.clone(), delay: 0, life: 0, maxLife: 0.34, spinY: 18 });
+          for (let i = 0; i < 4; i++) {
+            spawnRing(end, i % 2 === 0 ? 0xf0abfc : 0xa855f7, 0.22 + i * 0.14, 0.3 + i * 0.14, 0.5, false, 2.8, 0.28 + i * 0.06);
+          }
+          schedule(360, () => {
+            spawnFlash(end, 0xfdf4ff, 0.65, 0.3);
+            spawnSparks(end, 0xe879f9, 20, 4.6, 1.5, 0.075, 0.48);
+            shake(0.32, 0.36);
+            if (onHit) onHit();
           });
-        }
-        scheduleHit(540, () => {
-          spawnSparks(end, 0xef4444, 18, 4.8, 5, 0.07, 0.42);
-          if (onHit) onHit();
         });
         break;
       }
 
-      case "knock-off": {
-        spawnBladeSlash(end, 0x581c87, 0.35, 1.35, 0.34);
-        scheduleHit(140, () => {
-          spawnSparks(end, 0xc084fc, 16, 5.2, 6, 0.085, 0.5);
-          shake(0.22, 0.25);
-          if (onHit) onHit();
+      case "aura-sphere":
+      case "focus-blast":
+      case "shadow-ball":
+      case "energy-ball":
+      case "moonblast":
+      case "sludge-bomb": {
+        const cfg = {
+          "aura-sphere":  { outer: 0x38bdf8, inner: 0xffffff, load: 420, size: 0.42 },
+          "focus-blast":  { outer: 0xf97316, inner: 0xfef08a, load: 600, size: 0.55 },
+          "shadow-ball":  { outer: 0x581c87, inner: 0xc084fc, load: 440, size: 0.46 },
+          "energy-ball":  { outer: 0x4ade80, inner: 0xecfccb, load: 420, size: 0.44 },
+          "moonblast":    { outer: 0xf9a8d4, inner: 0xffffff, load: 560, size: 0.58 },
+          "sludge-bomb":  { outer: 0xa855f7, inner: 0x4c1d95, load: 360, size: 0.4 },
+        }[moveSlug];
+        spawnLoadCharge(start, fromPos, cfg.outer, "orb", cfg.load);
+        schedule(cfg.load, () => {
+          const grp = new THREE.Group();
+          grp.add(
+            new THREE.Mesh(new THREE.SphereGeometry(cfg.size, 18, 18), new THREE.MeshBasicMaterial({ color: cfg.outer, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending })),
+            new THREE.Mesh(new THREE.SphereGeometry(cfg.size * 0.55, 14, 14), new THREE.MeshBasicMaterial({ color: cfg.inner, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending }))
+          );
+          if (moveSlug === "aura-sphere" || moveSlug === "shadow-ball") {
+            const halo = new THREE.Mesh(new THREE.TorusGeometry(cfg.size * 1.25, 0.04, 8, 28), new THREE.MeshBasicMaterial({ color: cfg.inner, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending }));
+            grp.add(halo);
+          }
+          grp.position.copy(start);
+          addItem({ type: "spinTravel", mesh: grp, start: start.clone(), end: end.clone(), delay: 0, life: 0, maxLife: 0.36, spinY: 16 });
+          schedule(360, () => {
+            spawnFlash(end, cfg.inner, 0.62, 0.32);
+            spawnRing(end, cfg.outer, 0.24, 0.52, 0.4, false, 3.6);
+            spawnSparks(end, cfg.outer, 20, 4.5, moveSlug === "sludge-bomb" ? 8.5 : 3.0, 0.075, 0.48);
+            shake(0.28, 0.34);
+            if (onHit) onHit();
+          });
         });
         break;
       }
 
-      case "flare-blitz": {
-        const colors = [0xffffff, 0xfef08a, 0xf97316, 0xdc2626];
-        for (let i = 0; i < 32; i++) {
-          const offset = new THREE.Vector3((Math.random()-0.5)*0.8, (Math.random()-0.5)*0.8, 0);
-          spawnSpritePuff(start.clone().add(offset), end.clone().add(offset.multiplyScalar(0.5)), colors[i % colors.length], 0.45, 1.5, 0.36, i * 0.012);
-        }
-        scheduleHit(300, () => {
-          spawnFlash(end, 0xfef08a, 0.85, 0.36);
-          spawnRing(new THREE.Vector3(toPos.x, 0.2, toPos.z), 0xf97316, 0.3, 0.72, 0.48, true, 4.2);
-          spawnSparks(end, 0xef4444, 28, 5.8, 4.5, 0.085, 0.56);
-          shake(0.45, 0.5);
-          if (onHit) onHit();
+      // ── SKY FALL / METEOR MOVES (Draco Meteor, Thunderbolt, Hurricane) ──
+      case "draco-meteor": {
+        const load = 580;
+        spawnLoadCharge(start, fromPos, 0x818cf8, "spiral", load);
+        schedule(load, () => {
+          for (let i = 0; i < 6; i++) {
+            const skyStart = new THREE.Vector3(toPos.x + (Math.random() - 0.5) * 3.0, 8.5 + i * 0.6, toPos.z + (Math.random() - 0.5) * 3.0);
+            const meteor = new THREE.Mesh(
+              new THREE.DodecahedronGeometry(0.32, 0),
+              new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xf97316 : 0xa855f7, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending })
+            );
+            meteor.position.copy(skyStart);
+            addItem({
+              type: "spinTravel", mesh: meteor, start: skyStart, end: end.clone().add(new THREE.Vector3((Math.random()-0.5)*0.6, -0.2, (Math.random()-0.5)*0.6)),
+              delay: i * 0.1, life: 0, maxLife: 0.34, spinY: 18,
+              onEnd: () => {
+                spawnFlash(end, 0xfef08a, 0.5, 0.24);
+                spawnRing(new THREE.Vector3(toPos.x, 0.2, toPos.z), 0x818cf8, 0.25, 0.5, 0.36, true, 3.6);
+                shake(0.28, 0.2);
+              },
+            });
+          }
+          schedule(760, () => {
+            spawnSparks(end, 0xfb923c, 26, 5.4, 5, 0.08, 0.55);
+            if (onHit) onHit();
+          });
         });
         break;
       }
 
-      case "thunder-punch": {
-        const fist = new THREE.Mesh(
-          new THREE.SphereGeometry(0.42, 16, 16),
-          new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending })
-        );
-        fist.position.copy(end);
-        addItem({ type: "scaleFade", mesh: fist, life: 0, maxLife: 0.3, scaleEnd: 2.3 });
-        for (let i = 0; i < 4; i++) {
-          const a = end.clone().add(new THREE.Vector3((Math.random()-0.5)*1.4, (Math.random()-0.5)*1.4, (Math.random()-0.5)*1.4));
-          spawnLightningBolt(end, a, 0xfef08a, 0.28, 0.35, 6);
-        }
-        spawnSparks(end, 0xfde047, 18, 4.8, 4, 0.07, 0.42);
-        shake(0.28, 0.32);
-        scheduleHit(120, () => { if (onHit) onHit(); });
-        break;
-      }
-
-      case "mach-punch": {
-        const bullet = new THREE.Mesh(
-          new THREE.SphereGeometry(0.28, 14, 14),
-          new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending })
-        );
-        bullet.position.copy(start);
-        addItem({ type: "spinTravel", mesh: bullet, start: start.clone(), end: end.clone(), delay: 0, life: 0, maxLife: 0.16, spinY: 0 });
-        for (let i = 0; i < 3; i++) {
-          spawnRing(start.clone().lerp(end, 0.25 + i * 0.25), 0xf8fafc, 0.16, 0.3, 0.24, false, 2.8);
-        }
-        scheduleHit(160, () => {
-          spawnFlash(end, 0xffffff, 0.52, 0.22);
-          spawnSparks(end, 0xf87171, 16, 4.8, 4, 0.065, 0.38);
-          shake(0.26, 0.26);
-          if (onHit) onHit();
+      case "thunderbolt":
+      case "bolt-strike":
+      case "electro-drift":
+      case "electro-shot":
+      case "overdrive": {
+        const load = moveSlug === "electro-shot" ? 620 : 340;
+        spawnLoadCharge(start, fromPos, 0xfacc15, "electric", load);
+        schedule(load, () => {
+          const sky = end.clone().add(new THREE.Vector3(0, 7.8, 0));
+          for (let i = 0; i < 4; i++) {
+            schedule(i * 65, () => spawnLightningBolt(moveSlug === "thunderbolt" ? sky : start, end, i % 2 === 0 ? 0xfef08a : 0xffffff, 0.24, 0.8, 10));
+          }
+          schedule(140, () => {
+            spawnFlash(end, 0xfef08a, 0.68, 0.32);
+            spawnRing(new THREE.Vector3(toPos.x, 0.2, toPos.z), 0xfacc15, 0.25, 0.5, 0.4, true, 3.4);
+            spawnSparks(end, 0xfde047, 22, 5.2, 5, 0.07, 0.44);
+            shake(0.32, 0.38);
+            if (onHit) onHit();
+          });
         });
         break;
       }
 
+      // ── FLAME MOVES ──
+      case "flamethrower":
+      case "torch-song":
+      case "overheat":
+      case "mystical-fire":
+      case "fiery-dance": {
+        const load = moveSlug === "overheat" ? 560 : 360;
+        spawnLoadCharge(start, fromPos, 0xf97316, "flame", load);
+        schedule(load, () => {
+          const colors = moveSlug === "torch-song" ? [0xfef08a, 0xf43f5e, 0xf97316, 0xe11d48] : [0xfef08a, 0xfb923c, 0xf97316, 0xef4444];
+          for (let i = 0; i < 28; i++) {
+            const jitterEnd = end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.55, (Math.random() - 0.5) * 0.55, (Math.random() - 0.5) * 0.55));
+            spawnSpritePuff(start, jitterEnd, colors[i % colors.length], 0.32, 1.25, 0.42, i * 0.018);
+          }
+          for (let i = 0; i < 8; i++) {
+            spawnSpritePuff(start.clone().lerp(end, 0.4), end.clone().add(new THREE.Vector3(0, 0.8 + Math.random() * 0.5, 0)), 0x1f2937, 0.4, 1.5, 0.65, 0.15 + i * 0.04, false);
+          }
+          schedule(360, () => {
+            spawnFlash(end, 0xf97316, 0.58, 0.34);
+            spawnSparks(end, 0xfacc15, 20, 4.5, 3.5, 0.065, 0.5);
+            shake(moveSlug === "overheat" ? 0.36 : 0.24, 0.34);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      case "flare-blitz":
+      case "v-create":
+      case "raging-fury": {
+        const load = 520;
+        spawnLoadCharge(start, fromPos, 0xef4444, "flame", load);
+        schedule(load, () => {
+          const colors = [0xffffff, 0xfef08a, 0xf97316, 0xdc2626];
+          for (let i = 0; i < 32; i++) {
+            const offset = new THREE.Vector3((Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, 0);
+            spawnSpritePuff(start.clone().add(offset), end.clone().add(offset.multiplyScalar(0.5)), colors[i % colors.length], 0.45, 1.55, 0.36, i * 0.012);
+          }
+          schedule(300, () => {
+            spawnFlash(end, 0xfef08a, 0.88, 0.36);
+            spawnRing(new THREE.Vector3(toPos.x, 0.2, toPos.z), 0xf97316, 0.3, 0.72, 0.48, true, 4.4);
+            spawnSparks(end, 0xef4444, 28, 5.8, 4.5, 0.085, 0.56);
+            shake(0.46, 0.5);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── DRAGON SPIRALS & DARTS ──
+      case "dragon-pulse": {
+        const load = 460;
+        spawnLoadCharge(start, fromPos, 0x818cf8, "spiral", load);
+        schedule(load, () => {
+          const ptsA = [], ptsB = [];
+          for (let i = 0; i <= 28; i++) {
+            const t = i / 28;
+            const base = new THREE.Vector3().lerpVectors(start, end, t);
+            const up = new THREE.Vector3(0, 1, 0);
+            const side = new THREE.Vector3().crossVectors(dir, up).normalize();
+            const ang = t * Math.PI * 5;
+            const amp = 0.42 * Math.sin(t * Math.PI);
+            ptsA.push(base.clone().addScaledVector(side, Math.cos(ang) * amp).addScaledVector(up, Math.sin(ang) * amp));
+            ptsB.push(base.clone().addScaledVector(side, -Math.cos(ang) * amp).addScaledVector(up, -Math.sin(ang) * amp));
+          }
+          addItem({ type: "fade", mesh: new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ptsA), 36, 0.09, 8, false), new THREE.MeshBasicMaterial({ color: 0x818cf8, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })), life: 0, maxLife: 0.62 });
+          addItem({ type: "fade", mesh: new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ptsB), 36, 0.09, 8, false), new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })), life: 0, maxLife: 0.62 });
+          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 16), new THREE.MeshBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending }));
+          orb.position.copy(start);
+          addItem({ type: "spinTravel", mesh: orb, start: start.clone(), end: end.clone(), delay: 0, life: 0, maxLife: 0.38, spinY: 14 });
+          schedule(360, () => {
+            spawnFlash(end, 0xe879f9, 0.62, 0.34);
+            spawnRing(end, 0x6366f1, 0.25, 0.55, 0.42, false, 3.8);
+            spawnSparks(end, 0xa855f7, 20, 4.5, 2, 0.075, 0.48);
+            shake(0.32, 0.38);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      case "dragon-darts": {
+        const load = 300;
+        spawnLoadCharge(start, fromPos, 0x38bdf8, "blades", load);
+        schedule(load, () => {
+          for (let i = 0; i < 2; i++) {
+            const dart = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.9, 6), new THREE.MeshBasicMaterial({ color: i === 0 ? 0x6366f1 : 0x38bdf8, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending }));
+            dart.position.copy(start);
+            dart.lookAt(end);
+            dart.rotateX(Math.PI / 2);
+            addItem({ type: "spinTravel", mesh: dart, start: start.clone().add(new THREE.Vector3(i === 0 ? -0.35 : 0.35, 0.15, 0)), end: end.clone(), delay: i * 0.16, life: 0, maxLife: 0.26, spinY: 0, onEnd: () => spawnRing(end, 0x818cf8, 0.16, 0.3, 0.26, false, 2.5) });
+          }
+          schedule(420, () => { spawnSparks(end, 0x6366f1, 18, 4.6, 3, 0.07, 0.42); shake(0.26, 0.3); if (onHit) onHit(); });
+        });
+        break;
+      }
+
+      // ── GROUND / EARTHQUAKE MOVES ──
+      case "earthquake":
+      case "earth-power":
+      case "headlong-rush":
+      case "high-horsepower": {
+        const load = 420;
+        spawnLoadCharge(start, fromPos, 0xd97706, "ground", load);
+        schedule(load, () => {
+          shake(moveSlug === "earthquake" ? 0.58 : 0.42, 0.85);
+          for (let i = 0; i < 4; i++) {
+            schedule(i * 110, () => {
+              spawnRing(new THREE.Vector3(toPos.x, 0.18, toPos.z), i % 2 === 0 ? 0xd97706 : 0x92400e, 0.35, 0.72, 0.55, true, 4.6 + i * 0.6);
+            });
+          }
+          for (let i = 0; i < 18; i++) {
+            const ang = (i / 18) * Math.PI * 2 + Math.random() * 0.2;
+            const r = 0.6 + Math.random() * 1.45;
+            const rock = new THREE.Mesh(
+              new THREE.DodecahedronGeometry(0.18 + Math.random() * 0.22, 0),
+              new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0x78350f : 0xa16207, roughness: 0.9, metalness: 0.05 })
+            );
+            rock.position.set(toPos.x + Math.cos(ang) * r, 0.05, toPos.z + Math.sin(ang) * r);
+            addItem({ type: "rock", mesh: rock, vel: new THREE.Vector3(Math.cos(ang) * 1.1, 3.8 + Math.random() * 2.6, Math.sin(ang) * 1.1), gravity: 11.5, life: 0, maxLife: 0.82 });
+          }
+          for (let i = 0; i < 12; i++) {
+            const base = new THREE.Vector3(toPos.x + (Math.random() - 0.5) * 1.8, 0.2, toPos.z + (Math.random() - 0.5) * 1.8);
+            spawnSpritePuff(base, base.clone().add(new THREE.Vector3(0, 1.3, 0)), 0xb45309, 0.55, 1.65, 0.7, i * 0.03, false);
+          }
+          schedule(280, () => { if (onHit) onHit(); });
+        });
+        break;
+      }
+
+      // ── SLASH / BLADE MOVES ──
+      case "x-scissor":
+      case "air-slash":
+      case "iron-tail":
+      case "kowtow-cleave":
+      case "night-slash":
+      case "sacred-sword":
+      case "leaf-blade": {
+        const colMap = {
+          "x-scissor": 0x84cc16,
+          "air-slash": 0xbae6fd,
+          "iron-tail": 0xe2e8f0,
+          "kowtow-cleave": 0x475569,
+          "night-slash": 0x7c3aed,
+          "sacred-sword": 0x38bdf8,
+          "leaf-blade": 0x4ade80,
+        };
+        const col = colMap[moveSlug] || fallbackColorHex;
+        const load = 260;
+        spawnLoadCharge(start, fromPos, col, "blades", load);
+        schedule(load, () => {
+          spawnBladeSlash(end, col, Math.PI * 0.25, 1.45, 0.38);
+          if (moveSlug === "x-scissor" || moveSlug === "iron-tail") {
+            spawnBladeSlash(end, 0xffffff, -Math.PI * 0.25, 1.4, 0.34, 0.08);
+          }
+          schedule(180, () => {
+            spawnFlash(end, 0xffffff, 0.5, 0.24);
+            spawnSparks(end, col, 18, 4.6, 4.5, 0.07, 0.42);
+            shake(0.28, 0.3);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── SPECIAL: MAKE IT RAIN (Golden coin storm!) ──
+      case "make-it-rain": {
+        const load = 420;
+        spawnLoadCharge(start, fromPos, 0xfacc15, "orb", load);
+        schedule(load, () => {
+          for (let i = 0; i < 20; i++) {
+            const coin = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.16, 0.16, 0.04, 14),
+              new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.9, roughness: 0.2, emissive: 0xd97706, emissiveIntensity: 0.4 })
+            );
+            coin.rotation.x = Math.PI / 2;
+            coin.position.copy(start);
+            addItem({
+              type: "spinTravel", mesh: coin, start: start.clone(),
+              end: end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.1, (Math.random() - 0.5) * 0.9, 0)),
+              delay: i * 0.03, life: 0, maxLife: 0.36, spinY: 22,
+            });
+          }
+          schedule(480, () => {
+            spawnFlash(end, 0xfef08a, 0.68, 0.32);
+            spawnSparks(end, 0xfacc15, 24, 5.2, 7.5, 0.08, 0.5);
+            shake(0.32, 0.36);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── TYPE & CLASS-AWARE FALLBACK (still has Load -> Fire -> Impact!) ──
       default: {
-        for (let i = 0; i < 14; i++) {
-          spawnSpritePuff(start, end, fallbackColorHex, 0.25, 0.8, 0.32, i * 0.015);
-        }
-        scheduleHit(300, () => {
-          spawnFlash(end, 0xffffff, 0.48, 0.26);
-          spawnRing(end, fallbackColorHex, 0.25, 0.5, 0.35, false, 3.0);
-          spawnSparks(end, fallbackColorHex, 14, 4.0, 5, 0.07, 0.42);
-          shake(0.2, 0.26);
-          if (onHit) onHit();
+        const isPhys = meta.damageClass === "physical";
+        const loadStyle = isPhys ? "blades" : "orb";
+        const load = isPhys ? 260 : 420;
+        spawnLoadCharge(start, fromPos, fallbackColorHex, loadStyle, load);
+        schedule(load, () => {
+          if (isPhys) {
+            spawnBladeSlash(end, fallbackColorHex, (Math.random() - 0.5) * 1.2, 1.35, 0.34);
+          } else {
+            const orb = new THREE.Mesh(
+              new THREE.OctahedronGeometry(0.36, 1),
+              new THREE.MeshBasicMaterial({ color: fallbackColorHex, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending })
+            );
+            orb.position.copy(start);
+            addItem({ type: "spinTravel", mesh: orb, start: start.clone(), end: end.clone(), delay: 0, life: 0, maxLife: 0.32, spinY: 16 });
+          }
+          schedule(isPhys ? 160 : 320, () => {
+            spawnFlash(end, 0xffffff, 0.5, 0.26);
+            spawnRing(end, fallbackColorHex, 0.24, 0.5, 0.36, false, 3.2);
+            spawnSparks(end, fallbackColorHex, 16, 4.4, 5, 0.07, 0.44);
+            shake(0.24, 0.28);
+            if (onHit) onHit();
+          });
         });
       }
     }
@@ -668,6 +788,15 @@ export function createMoveVfxSystem(scene, camera, onShake) {
       if (it.type === "scaleFade") {
         it.mesh.scale.setScalar(1 + p * (it.scaleEnd - 1));
         it.mesh.material.opacity = 1 - p;
+      } else if (it.type === "chargeGrow") {
+        const s = 0.25 + p * (it.scaleEnd - 0.25);
+        it.mesh.scale.setScalar(s);
+        it.mesh.material.opacity = Math.sin(p * Math.PI * 0.85);
+      } else if (it.type === "chargeShrink") {
+        const s = it.scaleStart * (1 - p * 0.72);
+        it.mesh.scale.setScalar(s);
+        it.mesh.rotation.z += dt * 4;
+        it.mesh.material.opacity = 1 - p * 0.3;
       } else if (it.type === "fade" || it.type === "waterBeam") {
         it.mesh.material.opacity = 1 - p * p;
       } else if (it.type === "slash") {

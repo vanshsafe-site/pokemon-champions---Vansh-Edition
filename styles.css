@@ -115,12 +115,44 @@ html, body, #app {
   margin-top: 2px;
 }
 
+.home-search {
+  width: min(460px, 100%);
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(15, 23, 42, 0.85);
+  color: #f8fafc;
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.home-search::placeholder { color: #94a3b8; }
+.home-search:focus {
+  border-color: #bef264;
+  box-shadow: 0 0 16px rgba(190, 242, 100, 0.28);
+}
+
 .home-grid {
   width: 100%;
+  max-height: 44vh;
+  overflow-y: auto;
+  padding: 6px 8px 6px 4px;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  margin: 6px 0 12px;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 10px;
+  margin: 4px 0 8px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(190, 242, 100, 0.5) transparent;
+}
+.home-grid::-webkit-scrollbar { width: 6px; }
+.home-grid::-webkit-scrollbar-thumb { background: rgba(190, 242, 100, 0.5); border-radius: 999px; }
+
+.fighter-card .f-anims {
+  font-size: 10px;
+  font-weight: 700;
+  color: #7dd3fc;
+  opacity: 0.9;
 }
 
 .fighter-card {
@@ -251,8 +283,8 @@ html, body, #app {
   color: #fff;
 }
 
-/* Vertical 4-Move Stack */
-.move-stack {
+/* Vertical 4-Move Stack + Switch Button */
+.action-area {
   position: absolute;
   bottom: 20px;
   right: 22px;
@@ -262,6 +294,162 @@ html, body, #app {
   flex-direction: column;
   gap: 8px;
 }
+.switch-trigger {
+  align-self: flex-end;
+  appearance: none;
+  border: 2px solid rgba(56, 189, 248, 0.7);
+  background: linear-gradient(90deg, rgba(14, 116, 144, 0.92), rgba(15, 23, 42, 0.92));
+  color: #e0f2fe;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-family: "Asap Condensed", sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+.switch-trigger:hover:not(:disabled) { transform: translateX(-4px); border-color: #bef264; color: #bef264; }
+.switch-trigger:disabled { opacity: 0.45; cursor: not-allowed; }
+.move-stack {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 6-Pokeball Party Indicators */
+.party-balls {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 5px;
+}
+.p-ball {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ef4444 48%, #0f172a 48%, #0f172a 56%, #f8fafc 56%);
+  border: 1.5px solid #e2e8f0;
+  box-shadow: 0 0 4px rgba(0,0,0,0.6);
+}
+.p-ball.active {
+  border-color: #bef264;
+  box-shadow: 0 0 8px rgba(190, 242, 100, 0.9);
+  transform: scale(1.15);
+}
+.p-ball.fainted {
+  background: #334155;
+  border-color: #64748b;
+  opacity: 0.45;
+}
+
+/* Home Teambuilder 6-Slot Strip */
+.tb-strip {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.84);
+  border: 1px solid rgba(190, 242, 100, 0.35);
+}
+.tb-strip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  font-family: "Asap Condensed", sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: #bef264;
+}
+.tb-strip-actions { display: flex; gap: 6px; }
+.tb-team-slots {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+.tb-slot {
+  height: 62px;
+  border-radius: 10px;
+  border: 1.5px dashed rgba(148, 163, 184, 0.4);
+  background: rgba(30, 41, 59, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px;
+  overflow: hidden;
+}
+.tb-slot.filled {
+  border-style: solid;
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.16);
+  color: #f8fafc;
+}
+.tb-slot.filled:hover { border-color: #f87171; background: rgba(248, 113, 113, 0.18); }
+.tb-slot img { width: 38px; height: 38px; object-fit: contain; }
+.tb-slot span { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* Switch Modal */
+.switch-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 36;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 7, 18, 0.72);
+  backdrop-filter: blur(8px);
+}
+.switch-modal.hidden { display: none; }
+.switch-card {
+  width: min(580px, 92vw);
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(30, 27, 75, 0.96), rgba(15, 23, 42, 0.96));
+  border: 2px solid #38bdf8;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+}
+.switch-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  font-family: "Asap Condensed", sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  color: #bef264;
+}
+.switch-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.switch-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.12s ease, transform 0.12s ease;
+}
+.switch-item:hover:not(:disabled) { border-color: #bef264; transform: translateY(-2px); }
+.switch-item:disabled { opacity: 0.45; cursor: not-allowed; }
+.switch-item.active-mon { border-color: #38bdf8; }
+.switch-item img { width: 42px; height: 42px; object-fit: contain; }
+.switch-meta { flex: 1; min-width: 0; }
+.switch-name { font-family: "Asap Condensed", sans-serif; font-size: 18px; font-weight: 700; }
+.switch-hp-bar { height: 6px; border-radius: 999px; background: #0f172a; overflow: hidden; margin: 3px 0; }
+.switch-hp-fill { height: 100%; background: linear-gradient(90deg, #4ade80, #a3e635); }
+.switch-sub { font-size: 11px; color: #cbd5e1; font-weight: 600; }
 .move-pill {
   display: flex;
   align-items: center;
@@ -426,15 +614,30 @@ html, body, #app {
   .hp-num-big small { font-size: 10px; }
   .type-mini { font-size: 8px; padding: 1px 5px; }
 
-  /* Compact 2x2 Move Grid so moves never collide with top-right opponent card */
-  .move-stack {
+  /* Compact 2x2 Move Grid + Switch trigger so nothing collides on mobile landscape */
+  .action-area {
     bottom: max(10px, env(safe-area-inset-bottom));
     right: max(12px, env(safe-area-inset-right));
     width: min(320px, 44vw);
+    gap: 5px;
+  }
+  .switch-trigger { padding: 3px 10px; font-size: 12px; border-width: 1.5px; }
+  .move-stack {
+    width: 100%;
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 6px;
   }
+  .p-ball { width: 9px; height: 9px; }
+  .tb-strip { padding: 4px 8px; }
+  .tb-strip-head { font-size: 13px; margin-bottom: 3px; }
+  .tb-slot { height: 42px; }
+  .tb-slot img { width: 26px; height: 26px; }
+  .tb-slot span { font-size: 8px; }
+  .switch-grid { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .switch-item { padding: 5px 8px; gap: 6px; }
+  .switch-item img { width: 30px; height: 30px; }
+  .switch-name { font-size: 14px; }
   .move-pill {
     padding: 5px 8px;
     gap: 6px;
@@ -457,10 +660,12 @@ html, body, #app {
   .home-sub { font-size: 10px; margin-bottom: 0; line-height: 1.25; }
   .home-features { display: none; }
   .home-footer { display: none; }
-  .home-grid { gap: 8px; margin: 2px 0 6px; }
-  .fighter-card { padding: 6px 8px; gap: 2px; border-radius: 10px; }
-  .fighter-card img { width: 40px; height: 40px; }
-  .fighter-card .f-name { font-size: 15px; }
+  .home-search { padding: 5px 12px; font-size: 11px; width: min(360px, 90%); }
+  .home-grid { max-height: 46vh; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin: 2px 0 4px; }
+  .fighter-card { padding: 5px 6px; gap: 2px; border-radius: 10px; }
+  .fighter-card img { width: 38px; height: 38px; }
+  .fighter-card .f-name { font-size: 13px; }
+  .fighter-card .f-anims { font-size: 9px; }
   .start-btn { padding: 8px 28px; font-size: 16px; }
 
   .result-card { padding: 18px 28px; }

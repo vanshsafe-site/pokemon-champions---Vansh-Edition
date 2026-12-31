@@ -6,19 +6,78 @@ import { fetchPokemonData, calculateDamage, getEffectiveness, effectivenessLabel
 import { startMusic, toggleMusic, playMoveSfx, playDamageSfx, playFaintSfx, playPokeballSfx } from "./audio.js";
 import { createMoveVfxSystem } from "./move-vfx.js";
 
-// Handpicked verified animated 3D roster (6 Pokémon)
-const ANIMATED_ROSTER = [
-  "Greninja", "Charizard", "Pikachu",
-  "Dragonite", "Scizor", "Infernape"
+// Verified animated 3D roster (populated from js/animated-roster.json scan of all 1,206 GLBs)
+const FAVORITE_NAMES = ["Greninja", "Charizard", "Pikachu", "Dragonite", "Scizor", "Infernape"];
+let ANIMATED_ENTRIES = [
+  { id: 658, name: "Greninja", formName: "regular", animCount: 1, model: "https://raw.githubusercontent.com/Pokemon-3D-api/assets/main/models/opt/regular/658.glb", shinyModel: "https://raw.githubusercontent.com/Pokemon-3D-api/assets/main/models/opt/shiny/658.glb" },
+  { id: 6,   name: "Charizard", formName: "regular", animCount: 1, model: "https://raw.githubusercontent.com/Pokemon-3D-api/assets/main/models/opt/regular/6.glb", shinyModel: "https://raw.githubusercontent.com/Pokemon-3D-api/assets/main/models/opt/shiny/6.glb" },
+  { id: 25,  name: "Pikachu", formName: "regular", animCount: 1, model: "https://raw.githubusercontent.com/Pokemon-3D-api/assets/main/models/opt/regular/25.glb", shinyModel: "https://raw.githubusercontent.com/Pokemon-3D-api/assets/main/models/opt/shiny/25.glb" },
+  { id: 149, name: "Dragonite", formName: "regular", animCount: 62, model: "https://raw.githubusercontent.com/Pokemon-3D-api/assets/main/models/opt/regular/149.glb", shinyModel: "https://raw.githubusercontent.com/Pokemon-3D-api/assets/main/models/opt/shiny/149.glb" },
+  { id: 212, name: "Scizor", formName: "regular", animCount: 1, model: "https://raw.githubusercontent.com/Pokemon-3D-api/assets/main/models/opt/regular/212.glb", shinyModel: "https://raw.githubusercontent.com/Pokemon-3D-api/assets/main/models/opt/shiny/212.glb" },
+  { id: 392, name: "Infernape", formName: "regular", animCount: 1, model: "https://raw.githubusercontent.com/Pokemon-3D-api/assets/main/models/opt/regular/392.glb", shinyModel: "https://raw.githubusercontent.com/Pokemon-3D-api/assets/main/models/opt/shiny/392.glb" },
 ];
+let ANIMATED_ROSTER = ANIMATED_ENTRIES.map((e) => e.name);
+const rosterByName = new Map(ANIMATED_ENTRIES.map((e) => [e.name.toLowerCase(), e]));
+
+function getRosterEntry(name) {
+  return rosterByName.get(String(name || "").toLowerCase()) || null;
+}
+
+async function loadScannedRoster() {
+  try {
+    const res = await fetch("./js/animated-roster.json");
+    if (!res.ok) return;
+    const all = await res.json();
+    // Keep all battle-ready regular animated species + awesome Mega/G-Max/regional forms
+    const filtered = all.filter((e) => {
+      if (!e || !e.model || !e.animCount) return false;
+      if (e.name === "Zygarde Cell" || e.name === "Cosmoem" || e.name === "Ditto") return false;
+      return e.formName === "regular";
+    });
+    // Put our 6 handpicked favorites first, then sort the rest by Pokedex ID
+    filtered.sort((a, b) => {
+      const ia = FAVORITE_NAMES.indexOf(a.name);
+      const ib = FAVORITE_NAMES.indexOf(b.name);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.id - b.id;
+    });
+    ANIMATED_ENTRIES = filtered;
+    ANIMATED_ROSTER = filtered.map((e) => e.name);
+    rosterByName.clear();
+    filtered.forEach((e) => rosterByName.set(e.name.toLowerCase(), e));
+    const pill = document.getElementById("roster-count-pill");
+    if (pill) pill.textContent = `${filtered.length} Animated Pokémon`;
+    buildHomeGrid(document.getElementById("home-search")?.value || "");
+  } catch (_) {}
+}
 
 const POKEMON_CONFIG = {
-  greninja:  { scale: 1.95, yOffset: 0.0, rotOffset: 0, sat: 1.15 },
-  charizard: { scale: 2.35, yOffset: 0.0, rotOffset: 0, sat: 1.35 },
-  pikachu:   { scale: 1.15, yOffset: 0.0, rotOffset: 0, sat: 1.25 },
-  dragonite: { scale: 2.25, yOffset: 0.0, rotOffset: 0, sat: 1.25 },
-  scizor:    { scale: 1.95, yOffset: 0.0, rotOffset: 0, sat: 1.25 },
-  infernape: { scale: 2.15, yOffset: 0.0, rotOffset: 0, sat: 1.25 },
+  greninja:     { scale: 1.95, yOffset: 0.0,  rotOffset: 0, sat: 1.15 },
+  charizard:    { scale: 2.35, yOffset: 0.0,  rotOffset: 0, sat: 1.35 },
+  pikachu:      { scale: 1.15, yOffset: 0.0,  rotOffset: 0, sat: 1.25 },
+  dragonite:    { scale: 2.25, yOffset: 0.0,  rotOffset: 0, sat: 1.25 },
+  scizor:       { scale: 1.95, yOffset: 0.0,  rotOffset: 0, sat: 1.25 },
+  infernape:    { scale: 2.15, yOffset: 0.0,  rotOffset: 0, sat: 1.25 },
+  mewtwo:       { scale: 2.15, yOffset: 0.0,  rotOffset: 0, sat: 1.18 },
+  skeledirge:   { scale: 2.1,  yOffset: -0.02, rotOffset: 0, sat: 1.22 },
+  lugia:        { scale: 2.5,  yOffset: 0.35, rotOffset: 0, sat: 1.15 },
+  moltres:      { scale: 2.2,  yOffset: 0.35, rotOffset: 0, sat: 1.28 },
+  feraligatr:   { scale: 2.15, yOffset: 0.0,  rotOffset: 0, sat: 1.2 },
+  zekrom:       { scale: 2.45, yOffset: 0.0,  rotOffset: 0, sat: 1.15 },
+  dragapult:    { scale: 2.25, yOffset: 0.28, rotOffset: 0, sat: 1.18 },
+  baxcalibur:   { scale: 2.35, yOffset: 0.0,  rotOffset: 0, sat: 1.18 },
+  koraidon:     { scale: 2.4,  yOffset: 0.0,  rotOffset: 0, sat: 1.22 },
+  miraidon:     { scale: 2.4,  yOffset: 0.25, rotOffset: 0, sat: 1.2 },
+  gholdengo:    { scale: 1.85, yOffset: 0.0,  rotOffset: 0, sat: 1.22 },
+  kingambit:    { scale: 2.1,  yOffset: 0.0,  rotOffset: 0, sat: 1.2 },
+  annihilape:   { scale: 2.0,  yOffset: 0.0,  rotOffset: 0, sat: 1.18 },
+  "flutter mane": { scale: 1.55, yOffset: 0.35, rotOffset: 0, sat: 1.2 },
+  "chien-pao":  { scale: 2.0,  yOffset: 0.0,  rotOffset: 0, sat: 1.15 },
+  "chi-yu":     { scale: 1.25, yOffset: 0.3,  rotOffset: 0, sat: 1.28 },
+  "ting-lu":    { scale: 2.35, yOffset: 0.0,  rotOffset: 0, sat: 1.15 },
+  "wo-chien":   { scale: 2.05, yOffset: 0.0,  rotOffset: 0, sat: 1.18 },
 };
 
 const container = document.getElementById("arena-3d");
@@ -34,11 +93,13 @@ scene.background = new THREE.Color(0x040714);
 scene.fog = new THREE.FogExp2(0x040714, 0.018);
 
 // Fixed Over-The-Shoulder Champions Camera + Intro Orbit State
-const FIXED_CAM_POS = new THREE.Vector3(-2.9, 2.65, 6.5);
-const FIXED_CAM_LOOK = new THREE.Vector3(0.75, 0.95, -1.6);
+const FIXED_CAM_POS = new THREE.Vector3(-3.75, 2.85, 7.65);
+const FIXED_CAM_LOOK = new THREE.Vector3(0.75, 1.0, -1.8);
+const ARENA_MIDPOINT = new THREE.Vector3(0.4, 0.95, -0.35);
 const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 140);
 camera.position.copy(FIXED_CAM_POS);
-camera.lookAt(FIXED_CAM_LOOK);
+const currentCamLook = FIXED_CAM_LOOK.clone();
+camera.lookAt(currentCamLook);
 
 let introActive = false;
 let introTimer = 0;
@@ -60,12 +121,12 @@ const moveVfx = createMoveVfxSystem(scene, camera, (mag, dur) => {
   }
 });
 
-// Cinematic camera shots cycled during the 4-second breaks
+// Cinematic camera shots cycled during the 4-second breaks (aligned to widened stage positions)
 const BREAK_CAMERA_SHOTS = [
-  { pos: new THREE.Vector3(-4.2, 1.55, 2.2),  look: new THREE.Vector3(-1.35, 1.05, 1.9) },  // Low hero: Player
-  { pos: new THREE.Vector3(4.6, 1.65, -0.4),  look: new THREE.Vector3(2.1, 1.15, -2.5) },   // Low hero: Opponent
-  { pos: new THREE.Vector3(-5.8, 2.1, -0.6),  look: new THREE.Vector3(0.4, 1.0, -0.3) },    // Side-on duel
-  { pos: new THREE.Vector3(0.4, 6.2, 7.2),    look: new THREE.Vector3(0.4, 0.9, -0.4) },    // High stadium sweep
+  { pos: new THREE.Vector3(-4.9, 1.6, 3.1),   look: new THREE.Vector3(-1.95, 1.05, 2.75) }, // Low hero: Player
+  { pos: new THREE.Vector3(5.6, 1.75, -1.2),  look: new THREE.Vector3(2.75, 1.15, -3.45) }, // Low hero: Opponent
+  { pos: new THREE.Vector3(-6.8, 2.35, -1.2), look: new THREE.Vector3(0.4, 1.0, -0.35) },   // Side-on duel
+  { pos: new THREE.Vector3(0.4, 6.8, 8.6),    look: new THREE.Vector3(0.4, 0.9, -0.35) },   // High stadium sweep
 ];
 
 // Balanced 3-Point Stadium Lighting
@@ -346,10 +407,10 @@ dracoLoader.setDecoderPath("./lib/three/draco/");
 const gltfLoader = new GLTFLoader();
 gltfLoader.setDRACOLoader(dracoLoader);
 
-// Fixed Pokemon Slots
+// Fixed Pokemon Slots (~2 steps extra distance between trainers)
 const slots = {
-  player: { group: new THREE.Group(), pos: new THREE.Vector3(-1.35, 0, 1.9), pivot: null, model: null, mixer: null, token: 0, data: null, shiny: false, hitTimer: 0, stageRing: null, spawnProgress: 0 },
-  foe: { group: new THREE.Group(), pos: new THREE.Vector3(2.1, 0, -2.5), pivot: null, model: null, mixer: null, token: 0, data: null, shiny: false, hitTimer: 0, stageRing: null, spawnProgress: 0 },
+  player: { group: new THREE.Group(), pos: new THREE.Vector3(-1.95, 0, 2.75), pivot: null, model: null, mixer: null, token: 0, data: null, shiny: false, hitTimer: 0, stageRing: null, spawnProgress: 0 },
+  foe: { group: new THREE.Group(), pos: new THREE.Vector3(2.75, 0, -3.45), pivot: null, model: null, mixer: null, token: 0, data: null, shiny: false, hitTimer: 0, stageRing: null, spawnProgress: 0 },
 };
 slots.player.group.position.copy(slots.player.pos);
 slots.foe.group.position.copy(slots.foe.pos);
@@ -423,26 +484,55 @@ function tuneModelMaterials(model, satBoost = 1.2) {
   });
 }
 
-function computeSkinnedBox(root) {
+function computeGroundedBounds(root) {
   root.updateMatrixWorld(true);
-  const box = new THREE.Box3();
   const v = new THREE.Vector3();
+  const bodyPts = [];
+  const allPts = [];
+
   root.traverse((obj) => {
     if (!obj.isMesh || !obj.geometry || !obj.geometry.attributes.position) return;
+    const n = (obj.name || "").toLowerCase();
+    // Skip obvious stray VFX / flame / shadow / helper meshes that distort grounding
+    const isHelper = /effect|shadow|dummy|locator|fx_|_fx|particle|aura|beam|flame_obj|bird/.test(n);
     const pos = obj.geometry.attributes.position;
-    if (obj.isSkinnedMesh && obj.skeleton) {
-      obj.skeleton.update();
-      for (let i = 0; i < pos.count; i += Math.max(1, Math.floor(pos.count / 120))) {
-        v.fromBufferAttribute(pos, i);
-        obj.applyBoneTransform(i, v);
-        v.applyMatrix4(obj.matrixWorld);
-        box.expandByPoint(v);
-      }
-    } else {
-      box.union(new THREE.Box3().setFromObject(obj));
+    const stride = Math.max(1, Math.floor(pos.count / 160));
+    if (obj.isSkinnedMesh && obj.skeleton) obj.skeleton.update();
+
+    for (let i = 0; i < pos.count; i += stride) {
+      v.fromBufferAttribute(pos, i);
+      if (obj.isSkinnedMesh && obj.skeleton) obj.applyBoneTransform(i, v);
+      v.applyMatrix4(obj.matrixWorld);
+      if (!Number.isFinite(v.x) || !Number.isFinite(v.y) || !Number.isFinite(v.z)) continue;
+      const pt = [v.x, v.y, v.z];
+      allPts.push(pt);
+      if (!isHelper) bodyPts.push(pt);
     }
   });
-  return box;
+
+  const pts = bodyPts.length >= 20 ? bodyPts : allPts;
+  if (!pts.length) {
+    return { size: new THREE.Vector3(1, 1, 1), minY: 0, anchorX: 0, anchorZ: 0 };
+  }
+
+  const ys = pts.map((p) => p[1]).sort((a, b) => a - b);
+  const xs = pts.map((p) => p[0]).sort((a, b) => a - b);
+  const zs = pts.map((p) => p[2]).sort((a, b) => a - b);
+
+  // Use robust percentiles (2%–98%) so thin stray spikes below feet don't float the model (e.g. Skeledirge)
+  const q = (arr, frac) => arr[Math.min(arr.length - 1, Math.max(0, Math.floor(arr.length * frac)))];
+  const minY = q(ys, 0.02);
+  const maxY = q(ys, 0.98);
+  const size = new THREE.Vector3(
+    Math.max(0.01, q(xs, 0.98) - q(xs, 0.02)),
+    Math.max(0.01, maxY - minY),
+    Math.max(0.01, q(zs, 0.98) - q(zs, 0.02))
+  );
+
+  // Anchor X/Z using the MEDIAN of vertices (so long tails like Mewtwo's never yank the body off-center!)
+  const midX = q(xs, 0.5);
+  const midZ = q(zs, 0.5);
+  return { size, minY, anchorX: midX, anchorZ: midZ };
 }
 
 // 3D Pokeball Throw
@@ -470,12 +560,12 @@ function createPokeballMesh() {
 
 function throwPokeball(side, slot, onPop) {
   const ball = createPokeballMesh();
-  const start = side === "player" ? new THREE.Vector3(-4.2, 1.8, 5.2) : new THREE.Vector3(5.6, 2.2, -5.5);
+  const start = side === "player" ? new THREE.Vector3(-4.8, 1.85, 6.2) : new THREE.Vector3(6.2, 2.3, -6.5);
   const end = slot.pos.clone().add(new THREE.Vector3(0, STAGE_TOP_Y + 0.18, 0));
   ball.position.copy(start);
   scene.add(ball);
   playPokeballSfx();
-  activeBalls.push({ mesh: ball, start, end, t: 0, duration: 0.48, onPop, popped: false });
+  activeBalls.push({ mesh: ball, start, end, t: 0, duration: 0.52, onPop, popped: false });
 }
 
 function recallPokemonToBall(side, onComplete) {
@@ -493,33 +583,48 @@ function recallPokemonToBall(side, onComplete) {
   setTimeout(() => {
     const ball = createPokeballMesh();
     const start = slot.pos.clone().add(new THREE.Vector3(0, STAGE_TOP_Y + 0.5, 0));
-    const end = side === "player" ? new THREE.Vector3(-4.2, 1.8, 5.2) : new THREE.Vector3(5.6, 2.2, -5.5);
+    const end = side === "player" ? new THREE.Vector3(-4.8, 1.85, 6.2) : new THREE.Vector3(6.2, 2.3, -6.5);
     ball.position.copy(start);
     scene.add(ball);
-    activeBalls.push({ mesh: ball, start, end, t: 0, duration: 0.45, onPop: onComplete, popped: false });
+    activeBalls.push({ mesh: ball, start, end, t: 0, duration: 0.48, onPop: onComplete, popped: false });
   }, 380);
 }
 
-async function loadSlot(side, name, isShiny) {
+async function loadSlot(side, name, isShiny, existingData = null) {
   const slot = slots[side];
   const token = ++slot.token;
   slot.shiny = isShiny;
 
-  try {
-    const data = await fetchPokemonData(name);
-    if (slot.token !== token) return;
-    slot.data = data;
+  const entry = getRosterEntry(name);
+  if (existingData) {
+    slot.data = existingData;
     updateHud();
-  } catch (_) {}
+  } else {
+    try {
+      const data = await fetchPokemonData(entry ? entry.id : name);
+      if (slot.token !== token) return;
+      data.name = name;
+      slot.data = data;
+      // Keep team member data synced
+      const team = side === "player" ? playerBattleTeam : foeBattleTeam;
+      const idx = side === "player" ? playerActiveIdx : foeActiveIdx;
+      if (team[idx] && team[idx].name === name) team[idx].data = data;
+      updateHud();
+    } catch (_) {}
+  }
 
   if (slot.pivot) {
     slot.group.remove(slot.pivot);
     slot.pivot = null;
     slot.model = null;
     slot.mixer = null;
+    slot.typeAura = null;
   }
 
-  const url = await resolvePokemon3DModel(name, isShiny);
+  // Use direct verified GLB URL from animated-roster.json for instant loading (no API cold start)
+  const url = entry
+    ? (isShiny && entry.shinyModel ? entry.shinyModel : entry.model)
+    : await resolvePokemon3DModel(name, isShiny);
   if (!url || slot.token !== token) return;
 
   let gltf;
@@ -531,25 +636,32 @@ async function loadSlot(side, name, isShiny) {
   if (slot.token !== token || !gltf.animations || !gltf.animations.length) return;
 
   const model = gltf.scene;
-  const cfg = POKEMON_CONFIG[name.toLowerCase()] || { scale: 1.95, yOffset: 0, rotOffset: 0, sat: 1.2 };
+  const baseCfg = POKEMON_CONFIG[name.toLowerCase()];
+  const cfg = {
+    scale: (entry && entry.scale) ? entry.scale : (baseCfg?.scale ?? 1.6),
+    yOffset: (entry && typeof entry.yOffset === "number") ? entry.yOffset : (baseCfg?.yOffset ?? 0),
+    rotOffset: baseCfg?.rotOffset ?? 0,
+    sat: baseCfg?.sat ?? 1.2,
+  };
   tuneModelMaterials(model, cfg.sat);
 
   const mixer = new THREE.AnimationMixer(model);
-  mixer.clipAction(gltf.animations[0]).play();
+  // Prefer an idle/wait/stand clip when a model has multiple animations (e.g. Mewtwo, Dragonite, Feraligatr)
+  const idleClip =
+    gltf.animations.find((a) => /idle|wait|stand|breath|stay|ba_wait|0000/i.test(a.name || "")) ||
+    gltf.animations[0];
+  mixer.clipAction(idleClip).play();
   mixer.update(0.05);
 
-  const rawBox = computeSkinnedBox(model);
-  const rawSize = new THREE.Vector3();
-  rawBox.getSize(rawSize);
-  const scale = cfg.scale / (Math.max(rawSize.x, rawSize.y, rawSize.z) || 1);
+  const raw = computeGroundedBounds(model);
+  const maxDim = Math.max(raw.size.x, raw.size.y, raw.size.z) || 1;
+  const scale = cfg.scale / maxDim;
   model.scale.setScalar(scale);
 
-  const scaledBox = computeSkinnedBox(model);
-  const center = new THREE.Vector3();
-  scaledBox.getCenter(center);
-  model.position.x -= center.x;
-  model.position.z -= center.z;
-  model.position.y -= scaledBox.min.y - cfg.yOffset;
+  const scaled = computeGroundedBounds(model);
+  model.position.x -= scaled.anchorX;
+  model.position.z -= scaled.anchorZ;
+  model.position.y -= scaled.minY - cfg.yOffset;
 
   const pivot = new THREE.Group();
   pivot.position.set(0, STAGE_TOP_Y, 0);
@@ -558,6 +670,9 @@ async function loadSlot(side, name, isShiny) {
   const other = side === "player" ? slots.foe : slots.player;
   pivot.rotation.y = Math.atan2(other.pos.x - slot.pos.x, other.pos.z - slot.pos.z) + cfg.rotOffset;
   pivot.scale.setScalar(0.001);
+
+  // Attach full-body type-based aura (moves cleanly with any animation, hides raw GLB look)
+  slot.typeAura = attachTypeAura(model, pivot, slot.data?.types || [], scaled);
 
   slot.group.add(pivot);
   slot.pivot = pivot;
@@ -571,6 +686,119 @@ async function loadSlot(side, name, isShiny) {
     spawnImpactBurst(slot.pos, side === "player" ? 0x38bdf8 : 0xfacc15);
     slot.spawnProgress = 0;
   });
+}
+
+// ── Full-Body Type-Based Aura (hides rawness of GLB models, zero anchor drift) ──
+function attachTypeAura(model, pivot, types, scaledBounds) {
+  const primaryName = (types && types[0]) || "normal";
+  const secondaryName = (types && types[1]) || primaryName;
+  const col1 = new THREE.Color(TYPE_COLORS[primaryName] || "#94a3b8");
+  const col2 = new THREE.Color(TYPE_COLORS[secondaryName] || "#e2e8f0");
+
+  const h = Math.max(0.75, scaledBounds?.size?.y || 1.6);
+  const w = Math.max(0.55, Math.max(scaledBounds?.size?.x || 1.0, scaledBounds?.size?.z || 1.0) * 0.56);
+
+  // 1. Subtle bone-tracked emissive tint on the model itself (100% locked to animation!)
+  model.traverse((child) => {
+    if (!child.isMesh || !child.material) return;
+    const mats = Array.isArray(child.material) ? child.material : [child.material];
+    mats.forEach((m) => {
+      if ("emissive" in m) {
+        m.emissive = col1.clone();
+        m.emissiveIntensity = 0.14;
+        m.needsUpdate = true;
+      }
+    });
+  });
+
+  // 2. Soft vertical energy shroud fading upward from the stage around the whole body
+  const shroudGeo = new THREE.CylinderGeometry(w * 1.15, w * 0.95, h * 1.18, 28, 1, true);
+  shroudGeo.translate(0, h * 0.56, 0);
+  const shroudMat = new THREE.MeshBasicMaterial({
+    color: col1,
+    map: rayTex,
+    transparent: true,
+    opacity: 0.16,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const shroud = new THREE.Mesh(shroudGeo, shroudMat);
+  pivot.add(shroud);
+
+  // 3. Soft radial glow core enveloping the Pokémon body center
+  const haloMat = new THREE.SpriteMaterial({
+    map: glowDotTex,
+    color: col2,
+    transparent: true,
+    opacity: 0.24,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const halo = new THREE.Sprite(haloMat);
+  halo.position.set(0, h * 0.52, 0);
+  const haloScale = Math.max(w, h) * 1.85;
+  halo.scale.set(haloScale, haloScale * 1.05, 1);
+  pivot.add(halo);
+
+  // 4. Colored PointLight casting type-matched glow onto the Pokémon & circular stage
+  const light = new THREE.PointLight(col1.getHex(), 1.8, 5.5, 1.5);
+  light.position.set(0, h * 0.62, 0.2);
+  pivot.add(light);
+
+  // 5. Gently rising, orbiting type-colored aura wisps around the full silhouette
+  const wisps = [];
+  const wispCount = 12;
+  for (let i = 0; i < wispCount; i++) {
+    const mat = new THREE.SpriteMaterial({
+      map: glowDotTex,
+      color: i % 2 === 0 ? col1 : col2,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const sp = new THREE.Sprite(mat);
+    const s = 0.08 + Math.random() * 0.08;
+    sp.scale.setScalar(s);
+    pivot.add(sp);
+    wisps.push({
+      sprite: sp,
+      angle: (i / wispCount) * Math.PI * 2,
+      radius: w * (0.72 + Math.random() * 0.45),
+      life: Math.random(),
+      speed: 0.35 + Math.random() * 0.3,
+      orbitSpeed: (i % 2 === 0 ? 1 : -1) * (0.65 + Math.random() * 0.45),
+      height: h * 1.15,
+      baseScale: s,
+    });
+  }
+
+  return { shroud, shroudMat, halo, haloMat, haloScale, light, wisps, phase: Math.random() * Math.PI * 2 };
+}
+
+function updateTypeAura(aura, dt, t) {
+  if (!aura) return;
+  const pulse = 0.86 + Math.sin(t * 2.4 + aura.phase) * 0.14;
+  aura.shroudMat.opacity = 0.12 + Math.sin(t * 2.1 + aura.phase) * 0.05;
+  aura.shroud.rotation.y = t * 0.35;
+  aura.haloMat.opacity = 0.19 + Math.sin(t * 1.8 + aura.phase) * 0.05;
+  aura.halo.scale.set(aura.haloScale * pulse, aura.haloScale * 1.05 * pulse, 1);
+  aura.light.intensity = 1.65 + Math.sin(t * 2.6 + aura.phase) * 0.35;
+
+  for (const w of aura.wisps) {
+    w.life += dt * w.speed;
+    if (w.life >= 1) w.life = 0;
+    w.angle += dt * w.orbitSpeed;
+    const p = w.life;
+    w.sprite.position.set(
+      Math.cos(w.angle) * w.radius,
+      0.08 + p * w.height,
+      Math.sin(w.angle) * w.radius
+    );
+    w.sprite.material.opacity = Math.sin(p * Math.PI) * 0.78;
+    w.sprite.scale.setScalar(w.baseScale * (0.75 + Math.sin(p * Math.PI) * 0.45));
+  }
 }
 
 // VFX
@@ -681,9 +909,32 @@ function lockMenuForSeconds(seconds, labelPrefix) {
   }, 1000);
 }
 
+// ── 6v6 Team State ──
+let selectedTeamNames = ["Greninja", "Charizard", "Pikachu", "Dragonite", "Scizor", "Infernape"];
+let playerBattleTeam = []; // [{ name, shiny, data, fainted }]
+let foeBattleTeam = [];
+let playerActiveIdx = 0;
+let foeActiveIdx = 0;
+let forcedSwitchActive = false;
+
+function renderPartyBalls(elId, team, activeIdx) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.innerHTML = "";
+  team.forEach((m, i) => {
+    const dot = document.createElement("span");
+    dot.className = "p-ball" + (m.fainted ? " fainted" : i === activeIdx ? " active" : "");
+    dot.title = `${m.name}${m.fainted ? " (Fainted)" : ""}`;
+    el.appendChild(dot);
+  });
+}
+
 function updateHud() {
   const p = slots.player.data;
   const f = slots.foe.data;
+  renderPartyBalls("player-balls", playerBattleTeam, playerActiveIdx);
+  renderPartyBalls("foe-balls", foeBattleTeam, foeActiveIdx);
+
   if (p) {
     document.getElementById("player-name").textContent = p.name;
     document.getElementById("player-icon").src = p.icon;
@@ -703,6 +954,12 @@ function updateHud() {
     document.getElementById("foe-pct").textContent = `${pct}%`;
   }
 
+  const switchBtn = document.getElementById("btn-switch");
+  const hasBenchAlive = playerBattleTeam.some((m, i) => i !== playerActiveIdx && !m.fainted);
+  if (switchBtn) {
+    switchBtn.disabled = battleOver || busy || menuLocked || !hasBenchAlive;
+  }
+
   const stack = document.getElementById("move-stack");
   stack.innerHTML = "";
   if (p && p.moves) {
@@ -711,7 +968,7 @@ function updateHud() {
       const eff = effectivenessLabel(mult);
       const btn = document.createElement("button");
       btn.className = "move-pill";
-      btn.disabled = battleOver || busy || menuLocked || move.pp <= 0;
+      btn.disabled = battleOver || busy || menuLocked || forcedSwitchActive || move.pp <= 0;
       btn.innerHTML = `
         <span class="move-type-dot" style="background:${TYPE_COLORS[move.type] || "#64748b"}">${move.type.slice(0, 3)}</span>
         <div class="move-info">
@@ -729,16 +986,125 @@ function updateHud() {
 function endBattle(playerWon) {
   battleOver = true;
   busy = false;
+  forcedSwitchActive = false;
+  document.getElementById("switch-modal").classList.add("hidden");
   updateHud();
+  const pAlive = playerBattleTeam.filter((m) => !m.fainted).length;
+  const fAlive = foeBattleTeam.filter((m) => !m.fainted).length;
   const title = document.getElementById("result-title");
   const sub = document.getElementById("result-sub");
   title.textContent = playerWon ? "VICTORY!" : "DEFEAT!";
   title.classList.toggle("defeat", !playerWon);
   sub.textContent = playerWon
-    ? `${slots.player.data.name} defeated ${slots.foe.data.name}!`
-    : `${slots.player.data.name} fainted! Better luck next time.`;
+    ? `You won the 6v6 battle! Remaining Pokémon: ${pAlive} - ${fAlive}`
+    : `Your entire team fainted! Final score: ${pAlive} - ${fAlive}`;
   document.getElementById("result-modal").classList.remove("hidden");
 }
+
+function pickBestFoeSwitchIndex() {
+  const candidates = foeBattleTeam
+    .map((m, i) => ({ m, i }))
+    .filter(({ m, i }) => !m.fainted && i !== foeActiveIdx);
+  if (!candidates.length) return -1;
+  // Prefer a healthy foe whose moves/type match well against player's active Pokémon
+  const pTypes = slots.player.data?.types || [];
+  let best = candidates[0];
+  let bestScore = -999;
+  for (const c of candidates) {
+    let score = Math.random() * 0.5;
+    if (c.m.data && pTypes.length) {
+      for (const mv of c.m.data.moves || []) {
+        score = Math.max(score, getEffectiveness(mv.type, pTypes));
+      }
+    }
+    if (score > bestScore) { bestScore = score; best = c; }
+  }
+  return best.i;
+}
+
+function openSwitchModal(isForced = false) {
+  forcedSwitchActive = isForced;
+  const modal = document.getElementById("switch-modal");
+  const title = document.getElementById("switch-title");
+  const cancelBtn = document.getElementById("btn-close-switch");
+  const grid = document.getElementById("switch-grid");
+  title.textContent = isForced ? "Pokémon Fainted! Choose Your Next Fighter" : "Switch Pokémon (Uses Your Turn!)";
+  cancelBtn.style.display = isForced ? "none" : "";
+
+  grid.innerHTML = "";
+  playerBattleTeam.forEach((m, i) => {
+    const entry = getRosterEntry(m.name);
+    const sprite = (m.data && m.data.icon) || (entry ? `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${entry.id}.png` : "");
+    const hpPct = m.data ? Math.max(0, Math.round((m.data.hp / m.data.maxHp) * 100)) : 100;
+    const isActive = i === playerActiveIdx;
+    const btn = document.createElement("button");
+    btn.className = "switch-item" + (isActive ? " active-mon" : "");
+    btn.disabled = m.fainted || isActive;
+    btn.innerHTML = `
+      <img src="${sprite}" alt="${m.name}" />
+      <div class="switch-meta">
+        <div class="switch-name">${m.name}${m.shiny ? " ✨" : ""}</div>
+        <div class="switch-hp-bar"><div class="switch-hp-fill" style="width:${m.fainted ? 0 : hpPct}%"></div></div>
+        <div class="switch-sub">${m.fainted ? "Fainted" : isActive ? "In Battle" : `${hpPct}% HP`}</div>
+      </div>
+    `;
+    btn.addEventListener("click", () => performPlayerSwitch(i, isForced));
+    grid.appendChild(btn);
+  });
+
+  modal.classList.remove("hidden");
+}
+
+function performPlayerSwitch(newIdx, isForced) {
+  if (newIdx === playerActiveIdx || playerBattleTeam[newIdx]?.fainted) return;
+  document.getElementById("switch-modal").classList.add("hidden");
+  forcedSwitchActive = false;
+  busy = true;
+  updateHud();
+
+  const sendOutNew = () => {
+    playerActiveIdx = newIdx;
+    const next = playerBattleTeam[newIdx];
+    showToast(`Go, ${next.name}!`);
+    loadSlot("player", next.name, next.shiny, next.data).then(() => {
+      updateHud();
+      if (isForced) {
+        // Forced switch after faint is FREE — your turn resumes cleanly
+        setTimeout(() => {
+          busy = false;
+          if (!battleOver) lockMenuForSeconds(4, "Next turn...");
+        }, 750);
+      } else {
+        // Voluntary switch SKIPS your turn — opponent immediately gets a free attack!
+        setTimeout(() => {
+          const f = slots.foe.data;
+          if (!f || battleOver) { busy = false; updateHud(); return; }
+          const foeMove = f.moves[Math.floor(Math.random() * f.moves.length)];
+          performAttack("foe", foeMove, () => {
+            busy = false;
+            lockMenuForSeconds(4, "Thinking break...");
+          });
+        }, 900);
+      }
+    });
+  };
+
+  if (isForced || !slots.player.pivot || slots.player.data?.hp <= 0) {
+    sendOutNew();
+  } else {
+    showToast(`Come back, ${slots.player.data.name}!`);
+    recallPokemonToBall("player", sendOutNew);
+  }
+}
+
+document.getElementById("btn-switch").addEventListener("click", () => {
+  if (battleOver || busy || menuLocked) return;
+  openSwitchModal(false);
+});
+document.getElementById("btn-close-switch").addEventListener("click", () => {
+  if (forcedSwitchActive) return;
+  document.getElementById("switch-modal").classList.add("hidden");
+});
 
 function performAttack(attackerSide, move, onDone) {
   const defenderSide = attackerSide === "player" ? "foe" : "player";
@@ -763,13 +1129,38 @@ function performAttack(attackerSide, move, onDone) {
     if (defender.hp === 0) {
       playFaintSfx();
       showToast(`${defender.name} fainted!`);
+      const defTeam = defenderSide === "player" ? playerBattleTeam : foeBattleTeam;
+      const defIdx = defenderSide === "player" ? playerActiveIdx : foeActiveIdx;
+      if (defTeam[defIdx]) defTeam[defIdx].fainted = true;
+      updateHud();
+
       setTimeout(() => {
-        recallPokemonToBall(defenderSide, () => endBattle(defenderSide === "foe"));
+        recallPokemonToBall(defenderSide, () => {
+          const remaining = defTeam.some((m) => !m.fainted);
+          if (!remaining) {
+            endBattle(defenderSide === "foe");
+            return;
+          }
+          if (defenderSide === "foe") {
+            const nextFoeIdx = pickBestFoeSwitchIndex();
+            foeActiveIdx = nextFoeIdx;
+            const nextFoe = foeBattleTeam[nextFoeIdx];
+            showToast(`Opponent sent out ${nextFoe.name}!`);
+            loadSlot("foe", nextFoe.name, nextFoe.shiny, nextFoe.data).then(() => {
+              busy = false;
+              lockMenuForSeconds(4, "Next turn...");
+            });
+          } else {
+            // Forced FREE switch for player
+            busy = false;
+            openSwitchModal(true);
+          }
+        });
       }, 450);
       return;
     }
     if (onDone) setTimeout(onDone, 950);
-  });
+  }, { type: move.type, damageClass: move.damageClass });
 }
 
 function executeTurn(playerMove) {
@@ -808,60 +1199,143 @@ function executeTurn(playerMove) {
   }
 }
 
-// Home Screen & Battle Start Flow
-let selectedPlayer = "Greninja";
-let currentFoe = "Charizard";
+// ── Home Teambuilder (6-Slot Picker) & Battle Start Flow ──
+function renderTeamStrip() {
+  const slotsEl = document.getElementById("tb-team-slots");
+  const countEl = document.getElementById("tb-count-label");
+  if (!slotsEl) return;
+  if (countEl) countEl.textContent = `Your Team (${selectedTeamNames.length}/6)`;
+  slotsEl.innerHTML = "";
+  for (let i = 0; i < 6; i++) {
+    const name = selectedTeamNames[i];
+    const btn = document.createElement("button");
+    btn.type = "button";
+    if (name) {
+      const entry = getRosterEntry(name);
+      const sprite = entry ? `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${entry.id}.png` : "";
+      btn.className = "tb-slot filled";
+      btn.title = `Click to remove ${name}`;
+      btn.innerHTML = `<img src="${sprite}" alt="${name}" /><span>${name}</span>`;
+      btn.addEventListener("click", () => {
+        selectedTeamNames.splice(i, 1);
+        renderTeamStrip();
+        buildHomeGrid(document.getElementById("home-search")?.value || "");
+      });
+    } else {
+      btn.className = "tb-slot";
+      btn.innerHTML = `<span>+ Slot ${i + 1}</span>`;
+    }
+    slotsEl.appendChild(btn);
+  }
+}
 
-function buildHomeGrid() {
+function buildHomeGrid(filter = "") {
   const grid = document.getElementById("home-grid");
+  if (!grid) return;
+  renderTeamStrip();
+  const q = filter.trim().toLowerCase();
+  const list = q
+    ? ANIMATED_ENTRIES.filter((e) => e.name.toLowerCase().includes(q) || String(e.id) === q)
+    : ANIMATED_ENTRIES;
+
   grid.innerHTML = "";
-  ANIMATED_ROSTER.forEach((name) => {
+  list.forEach((entry) => {
+    const name = entry.name;
+    const inTeam = selectedTeamNames.includes(name);
     const card = document.createElement("button");
-    card.className = `fighter-card${name === selectedPlayer ? " selected" : ""}`;
-    card.innerHTML = `<img src="" alt="${name}" /><span class="f-name">${name}</span>`;
+    card.className = `fighter-card${inTeam ? " selected" : ""}`;
+    const spriteUrl = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${entry.id}.png`;
+    const animTag = entry.animCount > 1 ? `<span class="f-anims">${entry.animCount} anims</span>` : "";
+    card.innerHTML = `<img src="${spriteUrl}" loading="lazy" alt="${name}" /><span class="f-name">${name}</span>${animTag}`;
     card.addEventListener("click", () => {
-      selectedPlayer = name;
-      grid.querySelectorAll(".fighter-card").forEach((c) => c.classList.remove("selected"));
-      card.classList.add("selected");
+      const existing = selectedTeamNames.indexOf(name);
+      if (existing !== -1) {
+        selectedTeamNames.splice(existing, 1);
+      } else if (selectedTeamNames.length < 6) {
+        selectedTeamNames.push(name);
+      } else {
+        showToast("Team is full (6/6)! Click a team slot to remove one.");
+        return;
+      }
+      renderTeamStrip();
+      buildHomeGrid(document.getElementById("home-search")?.value || "");
     });
-    fetchPokemonData(name).then((d) => {
-      const img = card.querySelector("img");
-      if (img && d.icon) img.src = d.icon;
-    }).catch(() => {});
     grid.appendChild(card);
   });
 }
 
-function startBattle(playerName, foeName) {
+function generateRandomTeam(exclude = []) {
+  const pool = ANIMATED_ROSTER.filter((n) => !exclude.includes(n));
+  const picked = [];
+  while (picked.length < 6 && pool.length > 0) {
+    const i = Math.floor(Math.random() * pool.length);
+    picked.push(pool.splice(i, 1)[0]);
+  }
+  return picked;
+}
+
+const homeSearch = document.getElementById("home-search");
+if (homeSearch) {
+  homeSearch.addEventListener("input", (e) => buildHomeGrid(e.target.value));
+}
+
+document.getElementById("btn-random-team")?.addEventListener("click", () => {
+  selectedTeamNames = generateRandomTeam();
+  buildHomeGrid(homeSearch?.value || "");
+});
+
+document.getElementById("btn-clear-team")?.addEventListener("click", () => {
+  selectedTeamNames = [];
+  buildHomeGrid(homeSearch?.value || "");
+});
+
+function prefetchTeam(team) {
+  team.forEach((m) => {
+    if (m.data) return;
+    const entry = getRosterEntry(m.name);
+    fetchPokemonData(entry ? entry.id : m.name)
+      .then((d) => { d.name = m.name; if (!m.data) m.data = d; })
+      .catch(() => {});
+  });
+}
+
+function start6v6Battle(pNames, fNames) {
   clearInterval(lockInterval);
   battleOver = false;
   busy = true;
   menuLocked = true;
-  currentFoe = foeName;
+  forcedSwitchActive = false;
+  document.getElementById("switch-modal").classList.add("hidden");
   document.getElementById("result-modal").classList.add("hidden");
   document.getElementById("home-screen").classList.add("hidden");
 
-  // Auto-play battle music when battle starts
+  // Auto-play battle music & mobile fullscreen
   startMusic();
   document.getElementById("btn-music").textContent = "Music: ON";
-
-  // Force fullscreen + landscape lock on supported mobile browsers
   forceMobileFullscreen();
 
-  // 1 in 10 shiny chance for each Pokemon
-  const playerShiny = Math.random() < 0.1;
-  const foeShiny = Math.random() < 0.1;
+  // Independent 1-in-10 shiny roll for EVERY Pokémon on both 6-mon teams!
+  playerBattleTeam = pNames.map((name) => ({ name, shiny: Math.random() < 0.1, data: null, fainted: false }));
+  foeBattleTeam = fNames.map((name) => ({ name, shiny: Math.random() < 0.1, data: null, fainted: false }));
+  playerActiveIdx = 0;
+  foeActiveIdx = 0;
 
-  // Stagger Pokeball throws slightly so both enter cleanly
-  loadSlot("player", playerName, playerShiny);
-  setTimeout(() => loadSlot("foe", foeName, foeShiny), 450);
+  const pLead = playerBattleTeam[0];
+  const fLead = foeBattleTeam[0];
+
+  // Throw out lead Pokémon staggered
+  loadSlot("player", pLead.name, pLead.shiny);
+  setTimeout(() => loadSlot("foe", fLead.name, fLead.shiny), 450);
+
+  // Prefetch the rest of both benches in background so switches feel instant
+  setTimeout(() => { prefetchTeam(playerBattleTeam.slice(1)); prefetchTeam(foeBattleTeam.slice(1)); }, 1200);
 
   // Start cinematic orbit + VS slash
   introActive = true;
   introTimer = 0;
   const slash = document.getElementById("vs-slash");
-  document.getElementById("vs-left").textContent = playerName;
-  document.getElementById("vs-right").textContent = foeName;
+  document.getElementById("vs-left").textContent = pLead.name;
+  document.getElementById("vs-right").textContent = fLead.name;
   slash.classList.add("hidden");
 
   setTimeout(() => {
@@ -875,27 +1349,39 @@ function startBattle(playerName, foeName) {
   setTimeout(() => {
     introActive = false;
     camera.position.copy(FIXED_CAM_POS);
-    camera.lookAt(FIXED_CAM_LOOK);
+    currentCamLook.copy(FIXED_CAM_LOOK);
+    camera.lookAt(currentCamLook);
     busy = false;
     if (!battleOver) lockMenuForSeconds(4, "Get ready...");
   }, INTRO_DURATION * 1000);
 }
 
+let lastFoeNames = [];
 document.getElementById("btn-start-battle").addEventListener("click", () => {
-  const candidates = ANIMATED_ROSTER.filter((n) => n !== selectedPlayer);
-  const randomFoe = candidates[Math.floor(Math.random() * candidates.length)] || "Charizard";
-  startBattle(selectedPlayer, randomFoe);
+  // Auto-fill remaining slots if user picked fewer than 6
+  if (selectedTeamNames.length < 6) {
+    const fillers = generateRandomTeam(selectedTeamNames);
+    while (selectedTeamNames.length < 6 && fillers.length) {
+      selectedTeamNames.push(fillers.shift());
+    }
+  }
+  lastFoeNames = generateRandomTeam(selectedTeamNames.slice(0, 2));
+  start6v6Battle(selectedTeamNames.slice(0, 6), lastFoeNames);
 });
 
 document.getElementById("btn-retry").addEventListener("click", () => {
-  startBattle(selectedPlayer, currentFoe);
+  const fNames = lastFoeNames.length === 6 ? lastFoeNames : generateRandomTeam();
+  start6v6Battle(selectedTeamNames.slice(0, 6), fNames);
 });
 
 const goHome = () => {
   battleOver = false;
   busy = false;
+  forcedSwitchActive = false;
+  document.getElementById("switch-modal").classList.add("hidden");
   document.getElementById("result-modal").classList.add("hidden");
   document.getElementById("home-screen").classList.remove("hidden");
+  buildHomeGrid(homeSearch?.value || "");
 };
 document.getElementById("btn-back-home").addEventListener("click", goHome);
 document.getElementById("btn-home").addEventListener("click", goHome);
@@ -934,6 +1420,7 @@ document.addEventListener("pointerdown", () => {
 }, { passive: true });
 
 buildHomeGrid();
+loadScannedRoster();
 
 function resize() {
   const aspect = window.innerWidth / window.innerHeight;
@@ -957,6 +1444,9 @@ function animate() {
 
   for (const [side, slot] of Object.entries(slots)) {
     if (slot.stageRing) slot.stageRing.rotation.z = t * (side === "player" ? 0.45 : -0.45);
+    if (slot.typeAura && slot.pivot && slot.pivot.visible) {
+      updateTypeAura(slot.typeAura, dt, t);
+    }
     if (slot.pivot) {
       if (slot.recalling) {
         slot.recallProgress = Math.min(1, (slot.recallProgress || 0) + dt * 2.8);
@@ -998,31 +1488,34 @@ function animate() {
     }
   }
 
-  // Cinematic intro orbit OR break broadcast shots -> fixed battle angle
+  // Cinematic intro orbit OR break broadcast shots -> smoothly interpolated fixed battle angle
   if (introActive) {
     introTimer += dt;
     const p = Math.min(introTimer / INTRO_DURATION, 1);
     const orbitAngle = Math.PI * 2 * p - Math.PI * 0.6;
-    const r = 7.4;
-    const center = new THREE.Vector3(0.35, 0.9, -0.3);
+    const r = 8.9;
     if (p < 0.82) {
       camera.position.set(
-        center.x + Math.cos(orbitAngle) * r,
-        2.55 + Math.sin(p * Math.PI) * 0.9,
-        center.z + Math.sin(orbitAngle) * r
+        ARENA_MIDPOINT.x + Math.cos(orbitAngle) * r,
+        2.75 + Math.sin(p * Math.PI) * 1.0,
+        ARENA_MIDPOINT.z + Math.sin(orbitAngle) * r
       );
-      camera.lookAt(center);
+      currentCamLook.lerp(ARENA_MIDPOINT, 0.14);
+      camera.lookAt(currentCamLook);
     } else {
       camera.position.lerp(FIXED_CAM_POS, 0.12);
-      camera.lookAt(FIXED_CAM_LOOK);
+      currentCamLook.lerp(FIXED_CAM_LOOK, 0.12);
+      camera.lookAt(currentCamLook);
     }
   } else if (breakCamActive && !battleOver) {
     const shot = BREAK_CAMERA_SHOTS[breakCamIndex];
     camera.position.lerp(shot.pos, 0.055);
-    camera.lookAt(shot.look);
+    currentCamLook.lerp(shot.look, 0.075);
+    camera.lookAt(currentCamLook);
   } else {
     camera.position.lerp(FIXED_CAM_POS, 0.08);
-    camera.lookAt(FIXED_CAM_LOOK);
+    currentCamLook.lerp(FIXED_CAM_LOOK, 0.09);
+    camera.lookAt(currentCamLook);
   }
 
   // Apply realistic camera shake from heavy moves like Earthquake & Flare Blitz

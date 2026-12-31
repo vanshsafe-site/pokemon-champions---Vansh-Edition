@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Pokémon Champions 3D — Free 1v1 Battle Simulator | Vansh Edition</title>
+  <title>Pokémon Champions 3D — Free 6v6 Battle Simulator | Vansh Edition</title>
   <meta name="description" content="Play Pokémon Champions 3D (Vansh Edition) free in your browser. Battle in a 360° starry 3D stadium with real animated 3D Pokémon models, Pokéball throw & recall animations, signature moves, STAB & type effectiveness, and 1-in-10 shiny encounters." />
   <meta name="keywords" content="Pokemon Champions 3D, Pokemon 3D battle simulator, Pokemon 1v1 online, Three.js Pokemon game, Greninja, Charizard, Pikachu, Dragonite, Scizor, Infernape, Vansh Edition" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -69,20 +69,34 @@
       </div>
     </div>
 
-    <!-- Home Page / Pokémon Selection Screen -->
-    <main id="home-screen" class="home-screen" aria-label="Pokémon Champions 3D Home">
+    <!-- Home Page / 6v6 Teambuilder Screen -->
+    <main id="home-screen" class="home-screen" aria-label="Pokémon Champions 3D 6v6 Teambuilder">
       <div class="home-inner">
-        <div class="home-badge">POKÉMON CHAMPIONS 3D • VANSH EDITION</div>
-        <h1 class="home-title">Choose Your Fighter</h1>
-        <p class="home-sub">Free 1v1 browser battle simulator with real animated 3D Pokémon, cinematic stadium camera cuts, Pokéball throw &amp; recall animations, and authentic Gen 6+ damage mechanics.</p>
+        <div class="home-badge">POKÉMON CHAMPIONS 3D • 6v6</div>
+        <h1 class="home-title">Build Your Team of 6</h1>
+        <p class="home-sub">Pick 6 animated 3D Pokémon with authentic Gen 6+ rules, voluntary &amp; forced switches (switching skips your turn!), Pokéball throw &amp; recall animations, and 1/10 shiny odds.</p>
         <div class="home-features" aria-label="Game Features">
-          <span class="feat-pill">360° Starry 3D Stadium</span>
-          <span class="feat-pill">Handpicked Signature Moves</span>
-          <span class="feat-pill">1/10 Shiny Chance</span>
-          <span class="feat-pill">Custom Battle BGM &amp; SFX</span>
+          <span class="feat-pill">6v6 Full Battles</span>
+          <span id="roster-count-pill" class="feat-pill">129 Animated Pokémon</span>
+          <span class="feat-pill">Smogon Movesets</span>
+          <span class="feat-pill">Bespoke Move VFX</span>
         </div>
+
+        <!-- Active 6-Slot Team Strip -->
+        <div class="tb-strip">
+          <div class="tb-strip-head">
+            <span id="tb-count-label">Your Team (6/6)</span>
+            <div class="tb-strip-actions">
+              <button id="btn-random-team" type="button" class="icon-pill">Random 6</button>
+              <button id="btn-clear-team" type="button" class="icon-pill">Clear</button>
+            </div>
+          </div>
+          <div id="tb-team-slots" class="tb-team-slots"></div>
+        </div>
+
+        <input id="home-search" class="home-search" type="search" placeholder="Search animated Pokémon to add to your team (e.g. Mewtwo, Lugia, Koraidon)..." autocomplete="off" />
         <div id="home-grid" class="home-grid"></div>
-        <button id="btn-start-battle" class="start-btn">START 1v1 BATTLE</button>
+        <button id="btn-start-battle" class="start-btn">START 6v6 BATTLE</button>
         <footer class="home-footer">
           Powered by Three.js, PokéAPI &amp; Pokémon 3D API • Fan-made non-commercial project
         </footer>
@@ -109,6 +123,7 @@
 
     <!-- Opponent Card (Top-Right) -->
     <div class="champ-card foe-card">
+      <div id="foe-balls" class="party-balls" aria-label="Opponent remaining Pokémon"></div>
       <div class="card-row">
         <img id="foe-icon" class="poke-mini" src="" alt="" />
         <div class="poke-name-display" id="foe-name">---</div>
@@ -125,6 +140,7 @@
 
     <!-- Player Card (Bottom-Left) -->
     <div class="champ-card player-card">
+      <div id="player-balls" class="party-balls" aria-label="Your remaining Pokémon"></div>
       <div class="card-row">
         <img id="player-icon" class="poke-mini" src="" alt="" />
         <div class="poke-name-display" id="player-name">---</div>
@@ -139,8 +155,22 @@
       </div>
     </div>
 
-    <!-- Vertical 4-Move Stack (Bottom-Right) -->
-    <div id="move-stack" class="move-stack"></div>
+    <!-- Battle Action Bar: Switch + Vertical 4-Move Stack -->
+    <div class="action-area">
+      <button id="btn-switch" type="button" class="switch-trigger">⇄ Switch Pokémon</button>
+      <div id="move-stack" class="move-stack"></div>
+    </div>
+
+    <!-- Switch Pokémon Drawer (used for voluntary switch-outs & forced faint switches) -->
+    <div id="switch-modal" class="switch-modal hidden">
+      <div class="switch-card">
+        <div class="switch-head">
+          <span id="switch-title">Switch Pokémon (Uses Your Turn)</span>
+          <button id="btn-close-switch" type="button" class="icon-pill">Cancel</button>
+        </div>
+        <div id="switch-grid" class="switch-grid"></div>
+      </div>
+    </div>
 
     <!-- Battle Log Toast -->
     <div id="battle-toast" class="battle-toast hidden"></div>

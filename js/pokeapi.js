@@ -5,12 +5,76 @@ const pokeCache = new Map();
 const moveCache = new Map();
 
 export const SIGNATURE_MOVES = {
-  greninja:  ["water-shuriken", "ice-beam", "dark-pulse", "hydro-pump"],
-  charizard: ["flamethrower", "air-slash", "dragon-pulse", "solar-beam"],
-  pikachu:   ["thunderbolt", "volt-tackle", "iron-tail", "quick-attack"],
-  dragonite: ["outrage", "extreme-speed", "earthquake", "fire-punch"],
-  scizor:    ["bullet-punch", "x-scissor", "close-combat", "knock-off"],
-  infernape: ["close-combat", "flare-blitz", "thunder-punch", "mach-punch"],
+  // Original 6 Favorites
+  greninja:     ["water-shuriken", "ice-beam", "dark-pulse", "hydro-pump"],
+  charizard:    ["flamethrower", "air-slash", "dragon-pulse", "solar-beam"],
+  pikachu:      ["thunderbolt", "volt-tackle", "iron-tail", "quick-attack"],
+  dragonite:    ["outrage", "extreme-speed", "earthquake", "fire-punch"],
+  scizor:       ["bullet-punch", "x-scissor", "close-combat", "knock-off"],
+  infernape:    ["close-combat", "flare-blitz", "thunder-punch", "mach-punch"],
+
+  // Smogon Competitive Movesets (Ubers / OU / VGC)
+  mewtwo:       ["psystrike", "aura-sphere", "ice-beam", "shadow-ball"],
+  lugia:        ["aeroblast", "psychic", "earth-power", "ice-beam"],
+  moltres:      ["flamethrower", "hurricane", "scorching-sands", "air-slash"],
+  zekrom:       ["bolt-strike", "outrage", "dragon-claw", "crunch"],
+  landorus:     ["earth-power", "sludge-wave", "psychic", "focus-blast"],
+  deoxys:       ["psycho-boost", "ice-beam", "superpower", "knock-off"],
+  victini:      ["v-create", "bolt-strike", "zen-headbutt", "u-turn"],
+  marshadow:    ["spectral-thief", "close-combat", "shadow-sneak", "ice-punch"],
+  eternatus:    ["dynamax-cannon", "sludge-bomb", "flamethrower", "energy-ball"],
+  urshifu:      ["wicked-blow", "close-combat", "sucker-punch", "iron-head"],
+  zarude:       ["power-whip", "darkest-lariat", "close-combat", "u-turn"],
+  glastrier:    ["icicle-crash", "high-horsepower", "close-combat", "heavy-slam"],
+  spectrier:    ["shadow-ball", "hex", "dark-pulse", "mud-shot"],
+  koraidon:     ["collision-course", "flare-blitz", "outrage", "u-turn"],
+  miraidon:     ["electro-drift", "draco-meteor", "dazzling-gleam", "overheat"],
+  skeledirge:   ["torch-song", "shadow-ball", "earth-power", "snarl"],
+  dragapult:    ["dragon-darts", "phantom-force", "u-turn", "flamethrower"],
+  baxcalibur:   ["glaive-rush", "icicle-crash", "earthquake", "ice-shard"],
+  gholdengo:    ["make-it-rain", "shadow-ball", "focus-blast", "dazzling-gleam"],
+  kingambit:    ["kowtow-cleave", "sucker-punch", "iron-head", "low-kick"],
+  annihilape:   ["rage-fist", "drain-punch", "close-combat", "ice-punch"],
+  "flutter-mane": ["moonblast", "shadow-ball", "mystical-fire", "power-gem"],
+  "great-tusk": ["headlong-rush", "close-combat", "ice-spinner", "knock-off"],
+  "iron-moth":  ["fiery-dance", "sludge-wave", "energy-ball", "psychic"],
+  "iron-thorns": ["wild-charge", "stone-edge", "earthquake", "ice-punch"],
+  "iron-crown": ["tachyon-cutter", "psychic", "focus-blast", "volt-switch"],
+  "gouging-fire": ["raging-fury", "outrage", "earthquake", "flare-blitz"],
+  "chien-pao":  ["icicle-crash", "crunch", "sucker-punch", "sacred-sword"],
+  "chi-yu":     ["overheat", "dark-pulse", "flamethrower", "psychic"],
+  "ting-lu":    ["earthquake", "ruination", "payback", "heavy-slam"],
+  "wo-chien":   ["giga-drain", "knock-off", "foul-play", "body-press"],
+  feraligatr:   ["liquidation", "ice-punch", "crunch", "aqua-jet"],
+  gliscor:      ["earthquake", "facade", "knock-off", "u-turn"],
+  mimikyu:      ["play-rough", "shadow-claw", "shadow-sneak", "wood-hammer"],
+  flygon:       ["earthquake", "outrage", "u-turn", "stone-edge"],
+  garganacl:    ["salt-cure", "earthquake", "body-press", "stone-edge"],
+  archaludon:   ["electro-shot", "flash-cannon", "draco-meteor", "body-press"],
+  duraludon:    ["flash-cannon", "draco-meteor", "thunderbolt", "dark-pulse"],
+  toxtricity:   ["overdrive", "sludge-wave", "volt-switch", "boomburst"],
+  eevee:        ["double-edge", "quick-attack", "bite", "iron-tail"],
+  vaporeon:     ["surf", "ice-beam", "shadow-ball", "flip-turn"],
+  jolteon:      ["thunderbolt", "volt-switch", "shadow-ball", "alluring-voice"],
+  flareon:      ["flare-blitz", "superpower", "quick-attack", "double-edge"],
+  espeon:       ["psychic", "shadow-ball", "dazzling-gleam", "power-gem"],
+  umbreon:      ["foul-play", "snarl", "payback", "body-slam"],
+  leafeon:      ["leaf-blade", "knock-off", "x-scissor", "double-edge"],
+  glaceon:      ["freeze-dry", "ice-beam", "shadow-ball", "water-pulse"],
+  kleavor:      ["stone-axe", "x-scissor", "close-combat", "night-slash"],
+  ursaluna:     ["facade", "headlong-rush", "fire-punch", "ice-punch"],
+  basculegion:  ["wave-crash", "last-respects", "aqua-jet", "crunch"],
+  sneasler:     ["dire-claw", "close-combat", "acrobatics", "u-turn"],
+  overqwil:     ["gunk-shot", "crunch", "aqua-jet", "liquidation"],
+  enamorus:     ["moonblast", "earth-power", "mystical-fire", "psychic"],
+  drapion:      ["knock-off", "poison-jab", "earthquake", "ice-fang"],
+  coalossal:    ["flamethrower", "power-gem", "earth-power", "solar-beam"],
+  barraskewda:  ["liquidation", "close-combat", "flip-turn", "aqua-jet"],
+  obstagoon:    ["knock-off", "facade", "close-combat", "gunk-shot"],
+  bulbasaur:    ["giga-drain", "sludge-bomb", "power-whip", "knock-off"],
+  haunter:      ["shadow-ball", "sludge-bomb", "dazzling-gleam", "thunderbolt"],
+  onix:         ["earthquake", "rock-slide", "iron-tail", "body-press"],
+  beedrill:     ["u-turn", "poison-jab", "drill-run", "knock-off"],
 };
 
 const TYPE_CHART = {
@@ -101,8 +165,9 @@ export async function fetchMoveData(moveNameOrUrl) {
   return structuredClone(move);
 }
 
-export async function fetchPokemonData(name) {
-  const slug = String(name || "greninja").toLowerCase().trim().replace(/\s+/g, "-");
+export async function fetchPokemonData(nameOrId) {
+  const raw = String(nameOrId || "greninja").toLowerCase().trim();
+  const slug = /^\d+$/.test(raw) ? raw : raw.replace(/\s+/g, "-");
   if (pokeCache.has(slug)) return structuredClone(pokeCache.get(slug));
 
   const res = await fetch(`${POKEAPI_BASE}/pokemon/${slug}`);
@@ -112,8 +177,9 @@ export async function fetchPokemonData(name) {
   const stats = {};
   for (const s of d.stats) stats[s.stat.name] = s.base_stat;
 
-  // Use handpicked signature 4-move set when available
-  const sigMoves = SIGNATURE_MOVES[slug];
+  // Use handpicked signature 4-move set when available (check canonical species name)
+  const speciesKey = String(d.name || "").toLowerCase();
+  const sigMoves = SIGNATURE_MOVES[slug] || SIGNATURE_MOVES[speciesKey];
   const loadedMoves = [];
   if (sigMoves) {
     const results = await Promise.allSettled(sigMoves.map((m) => fetchMoveData(m)));
@@ -122,13 +188,33 @@ export async function fetchPokemonData(name) {
     }
   }
   if (loadedMoves.length < 4) {
-    const candidateMoves = d.moves.slice(0, 24).map((m) => m.move.url);
-    for (const url of candidateMoves) {
+    // Smart competitive fallback: sample later learnset/TM moves (not just alphabetical Gen 1 Normal moves)
+    const types = d.types.map((t) => t.type.name);
+    const preferPhys = (stats.attack || 80) >= (stats["special-attack"] || 80);
+    const allUrls = d.moves.map((m) => m.move.url);
+    const step = Math.max(1, Math.floor(allUrls.length / 22));
+    const sampleUrls = [];
+    for (let i = 0; i < allUrls.length && sampleUrls.length < 22; i += step) {
+      sampleUrls.push(allUrls[i]);
+    }
+    const results = await Promise.allSettled(sampleUrls.map((u) => fetchMoveData(u)));
+    const pool = results
+      .filter((r) => r.status === "fulfilled" && r.value.power >= 55 && !loadedMoves.some((x) => x.slug === r.value.slug))
+      .map((r) => r.value);
+
+    // Score by STAB + matching atk/spa class + power (penalize Normal slightly to avoid 4 Normal moves)
+    pool.sort((a, b) => {
+      const score = (m) =>
+        m.power +
+        (types.includes(m.type) ? 35 : 0) +
+        ((preferPhys ? m.damageClass === "physical" : m.damageClass === "special") ? 20 : 0) +
+        (m.type === "normal" ? -22 : 0);
+      return score(b) - score(a);
+    });
+
+    for (const m of pool) {
       if (loadedMoves.length >= 4) break;
-      try {
-        const m = await fetchMoveData(url);
-        if (m.power >= 40 && !loadedMoves.some((x) => x.slug === m.slug)) loadedMoves.push(m);
-      } catch (_) {}
+      loadedMoves.push(m);
     }
   }
 
