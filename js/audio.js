@@ -29,20 +29,18 @@ async function loadHitBuffer() {
   }
 }
 
-function playHitClip(clipIndex, volume = 0.85) {
+function playClipRange(startOffset, duration, volume = 0.9) {
   const c = ensureCtx();
   if (!hitBuffer) return false;
-  const idx = Math.max(0, Math.min(3, clipIndex));
-  const startOffset = idx * 1.0;
   if (startOffset >= hitBuffer.duration) return false;
-  const dur = Math.min(1.0, hitBuffer.duration - startOffset);
+  const dur = Math.min(duration, hitBuffer.duration - startOffset);
+  if (dur <= 0) return false;
 
   const src = c.createBufferSource();
   src.buffer = hitBuffer;
 
   const gain = c.createGain();
   gain.gain.setValueAtTime(volume, c.currentTime);
-  // Short gentle fade-out at the very end of the 1s slice to avoid clicks
   gain.gain.setValueAtTime(volume, c.currentTime + Math.max(0, dur - 0.04));
   gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
 
@@ -50,6 +48,11 @@ function playHitClip(clipIndex, volume = 0.85) {
   gain.connect(c.destination);
   src.start(0, startOffset, dur);
   return true;
+}
+
+function playHitClip(clipIndex, volume = 0.85) {
+  const idx = Math.max(0, Math.min(3, clipIndex));
+  return playClipRange(idx * 1.0, 1.0, volume);
 }
 
 function playTone(freq, duration, type = "sawtooth", vol = 0.08, delay = 0) {
@@ -113,21 +116,19 @@ export function playMoveSfx() {
 }
 
 export function playDamageSfx(mult = 1) {
-  // Cycle through all 4 1-second hit clips from hit-sfx.mp3
-  let clipIndex;
-  let vol = 0.85;
+  if (mult === 0) return; // No effect -> no hit sound
+  let played = false;
   if (mult >= 2) {
-    clipIndex = (hitCounter++ % 2) === 0 ? 1 : 2;
-    vol = 1.0;
+    // Super Effective: Clip 3 + Clip 4 combined (2s to end)
+    played = playClipRange(2.0, 2.2, 1.0);
   } else if (mult < 1) {
-    clipIndex = 0;
-    vol = 0.6;
+    // Resisted / Not Very Effective: Clip 1 (0s to 1s)
+    played = playHitClip(0, 0.8);
   } else {
-    clipIndex = hitCounter++ % 4;
-    vol = 0.85;
+    // Normal Damage: Clip 2 (1s to 2s)
+    played = playHitClip(1, 0.9);
   }
 
-  const played = playHitClip(clipIndex, vol);
   if (!played) {
     playTone(mult >= 2 ? 440 : 180, 0.16, "square", 0.09);
   }
