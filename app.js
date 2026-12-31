@@ -4,7 +4,7 @@
 import * as THREE from './lib/three/three.module.min.js';
 import { HighPolyStadium } from './stadium.js';
 import { HighPolyPokemon } from './pokemon-model.js';
-import { play } from './move-vfx.js';
+import { playMoveVFX } from './move-vfx.js';
 
 // Scene and renderer
 const scene = new THREE.Scene();
@@ -69,8 +69,11 @@ scene.add(rimLight);
 
 // Battle UI elements
 const battleUI = {
+  // Turn indicator
   turnElement: document.createElement('div'),
+  // Move buttons
   moveButtons: [],
+  // Status messages
   messageElement: document.createElement('div')
 };
 
@@ -114,18 +117,26 @@ function initBattleUI() {
     movesContainer.appendChild(btn);
   });
   
+  battleUI.moveButtons = document.querySelectorAll('#move-btns button') || [];
+  
+  // Message area
+  battleUI.messageElement = document.createElement('div');
+  battleUI.messageElement.style.fontSize = '14px';
+  battleUI.messageElement.style.marginTop = '10px';
+  battleUI.messageElement.style.minHeight = '20px';
+  
   uiContainer.appendChild(battleUI.turnElement);
   uiContainer.appendChild(movesContainer);
   uiContainer.appendChild(battleUI.messageElement);
   document.body.appendChild(uiContainer);
 }
 
-// Execute a move - uses 'play' from move-vfx.js
+// Execute a move
 async function executeMove(moveName) {
   battleUI.messageElement.textContent = `Executing ${moveName}...`;
   
-  // Play move VFX using 'play' export from move-vfx.js
-  const moveData = play(moveName);
+  // Play move VFX
+  const moveData = playMoveVFX(moveName);
   
   if (moveData) {
     // Animate Pokémon
@@ -186,3 +197,6 @@ window.addEventListener('resize', () => {
   
   stadium.resize(width, height);
 });
+
+// Export for module systems
+export { scene, renderer, camera, controls, executeMove, currentTurn, playerTurn };

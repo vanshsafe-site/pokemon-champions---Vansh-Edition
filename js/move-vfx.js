@@ -514,7 +514,7 @@ export function createMoveVfxSystem(scene, camera, onShake) {
               onEnd: () => {
                 spawnFlash(end, 0xfef08a, 0.5, 0.24);
                 spawnRing(new THREE.Vector3(toPos.x, 0.2, toPos.z), 0x818cf8, 0.25, 0.5, 0.36, true, 3.6);
-                shake(0.28, 0.2)
+                shake(0.28, 0.2);
               },
             });
           }
@@ -798,49 +798,532 @@ export function createMoveVfxSystem(scene, camera, onShake) {
         });
         break;
       }
+
+      // ── SHOWDOWN CHOREOGRAPHY: OUTRAGE / DRAGON CLAW / GLAIVE RUSH ──
+      case "outrage":
+      case "dragon-claw":
+      case "glaive-rush": {
+        const load = moveSlug === "outrage" ? 480 : 280;
+        spawnLoadCharge(start, fromPos, moveSlug === "outrage" ? 0xef4444 : 0x6366f1, "flame", load);
+        schedule(load, () => {
+          const col = moveSlug === "outrage" ? 0xef4444 : 0x6366f1;
+          spawnBladeSlash(end, col, 0.35, 1.4, 0.36);
+          spawnBladeSlash(end, 0xc084fc, -0.45, 1.35, 0.34, 0.08);
+          if (moveSlug === "outrage") {
+            const pillar = new THREE.Mesh(
+              new THREE.CylinderGeometry(1.05, 0.7, 5.5, 32, 1, true),
+              new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+            );
+            pillar.position.set(toPos.x, 2.6, toPos.z);
+            addItem({ type: "fade", mesh: pillar, life: 0, maxLife: 0.65 });
+          }
+          schedule(210, () => {
+            spawnRing(new THREE.Vector3(toPos.x, 0.2, toPos.z), col, 0.3, 0.65, 0.44, true, 4.0);
+            spawnSparks(end, col, 22, 5.2, 3, 0.08, 0.5);
+            shake(moveSlug === "outrage" ? 0.42 : 0.3, 0.42);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: CLOSE COMBAT / FLURRY FIGHTING MOVES ──
+      case "close-combat":
+      case "superpower":
+      case "rage-fist":
+      case "drain-punch":
+      case "body-press":
+      case "low-kick":
+      case "heavy-slam": {
+        const hits = moveSlug === "close-combat" ? 7 : moveSlug === "rage-fist" ? 5 : 3;
+        const col = moveSlug === "rage-fist" ? 0x7c3aed : moveSlug === "heavy-slam" ? 0x94a3b8 : 0xf97316;
+        const load = 260;
+        spawnLoadCharge(start, fromPos, col, "quick", load);
+        schedule(load, () => {
+          for (let i = 0; i < hits; i++) {
+            schedule(i * 75, () => {
+              const p = end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.95, (Math.random() - 0.5) * 0.85, (Math.random() - 0.5) * 0.5));
+              spawnFlash(p, i % 2 === 0 ? col : 0xef4444, 0.3, 0.2);
+              spawnRing(p, 0xfef08a, 0.12, 0.26, 0.22, false, 2.4);
+              shake(0.2, 0.14);
+            });
+          }
+          schedule(hits * 75 + 80, () => {
+            spawnSparks(end, col, 18, 4.8, 5, 0.07, 0.44);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: ELEMENTAL PUNCHES (Fire / Ice / Thunder) ──
+      case "fire-punch":
+      case "ice-punch":
+      case "thunder-punch": {
+        const col = moveSlug === "fire-punch" ? 0xf97316 : moveSlug === "ice-punch" ? 0x67e8f9 : 0xfacc15;
+        const load = 260;
+        spawnLoadCharge(start, fromPos, col, moveSlug === "thunder-punch" ? "electric" : moveSlug === "fire-punch" ? "flame" : "orb", load);
+        schedule(load, () => {
+          const fist = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.45, 1),
+            new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending })
+          );
+          fist.position.copy(end);
+          addItem({ type: "scaleFade", mesh: fist, life: 0, maxLife: 0.34, scaleEnd: 2.3 });
+          if (moveSlug === "thunder-punch") {
+            for (let i = 0; i < 4; i++) {
+              const a = end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 1.4));
+              spawnLightningBolt(end, a, 0xfef08a, 0.28, 0.35, 6);
+            }
+          } else if (moveSlug === "fire-punch") {
+            for (let i = 0; i < 14; i++) {
+              spawnSpritePuff(end, end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.6, 0.8 + Math.random(), (Math.random() - 0.5) * 1.6)), i % 2 === 0 ? 0xfef08a : 0xef4444, 0.35, 1.2, 0.44, i * 0.015);
+            }
+          } else {
+            spawnRing(end, 0xa5f3fc, 0.22, 0.5, 0.38, false, 3.4);
+          }
+          spawnSparks(end, col, 18, 4.8, 4, 0.07, 0.44);
+          shake(0.3, 0.32);
+          schedule(120, () => { if (onHit) onHit(); });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: HURRICANE / AEROBLAST (Spinning wind vortex!) ──
+      case "hurricane":
+      case "aeroblast": {
+        const load = 420;
+        spawnLoadCharge(start, fromPos, 0xbae6fd, "spiral", load);
+        schedule(load, () => {
+          for (let i = 0; i < 5; i++) {
+            const ring = new THREE.Mesh(
+              new THREE.TorusGeometry(0.55 + i * 0.22, 0.065, 14, 42),
+              new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xe0f2fe : 0x7dd3fc, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false })
+            );
+            ring.rotation.x = Math.PI / 2;
+            ring.position.set(toPos.x, 0.35 + i * 0.55, toPos.z);
+            addItem({ type: "chargeShrink", mesh: ring, life: 0, maxLife: 0.65, scaleStart: 1.55 });
+          }
+          schedule(240, () => {
+            spawnSparks(end, 0xe0f2fe, 20, 4.8, 1.5, 0.07, 0.48);
+            shake(0.3, 0.36);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: SURF / WAVE CRASH / LIQUIDATION / WATER PULSE ──
+      case "surf":
+      case "wave-crash":
+      case "liquidation":
+      case "water-pulse": {
+        const load = 380;
+        spawnLoadCharge(start, fromPos, 0x0ea5e9, "spiral", load);
+        schedule(load, () => {
+          WATER_TEX.needsUpdate = true;
+          const waveGeo = new THREE.CylinderGeometry(0.95, 1.15, 2.8, 32, 1, true, 0, Math.PI);
+          waveGeo.rotateZ(Math.PI / 2);
+          const wave = new THREE.Mesh(
+            waveGeo,
+            new THREE.MeshBasicMaterial({ map: WATER_TEX, color: 0x38bdf8, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+          );
+          wave.position.copy(start);
+          wave.lookAt(end);
+          addItem({ type: "ringTravel", mesh: wave, start: start.clone(), end: end.clone(), delay: 0, life: 0, maxLife: 0.42, scaleEnd: 1.8 });
+          schedule(340, () => {
+            spawnRing(new THREE.Vector3(toPos.x, 0.2, toPos.z), 0x7dd3fc, 0.3, 0.6, 0.44, true, 4.0);
+            spawnSparks(end, 0xbae6fd, 22, 4.8, 7.5, 0.075, 0.5);
+            shake(0.3, 0.36);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: STONE EDGE / ROCK SLIDE / STONE AXE / SALT CURE / POWER GEM ──
+      case "stone-edge":
+      case "rock-slide":
+      case "stone-axe":
+      case "salt-cure":
+      case "power-gem": {
+        const col = moveSlug === "power-gem" ? 0xf0abfc : moveSlug === "salt-cure" ? 0xe2e8f0 : 0xa16207;
+        const load = 360;
+        spawnLoadCharge(start, fromPos, col, "ground", load);
+        schedule(load, () => {
+          for (let i = 0; i < 8; i++) {
+            const ang = (i / 8) * Math.PI * 2;
+            const spike = new THREE.Mesh(
+              new THREE.ConeGeometry(0.22, 1.8, 6),
+              new THREE.MeshStandardMaterial({ color: col, roughness: 0.45, metalness: moveSlug === "power-gem" ? 0.65 : 0.15 })
+            );
+            spike.position.set(toPos.x + Math.cos(ang) * 0.9, 0.65, toPos.z + Math.sin(ang) * 0.9);
+            spike.rotation.set((Math.random() - 0.5) * 0.3, ang, (Math.random() - 0.5) * 0.3);
+            addItem({ type: "spike", mesh: spike, life: 0, maxLife: 0.68 });
+          }
+          schedule(200, () => {
+            spawnSparks(end, col, 20, 4.8, 8, 0.075, 0.48);
+            shake(0.36, 0.4);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: ICICLE CRASH / ICE SPINNER / ICE FANG / FREEZE-DRY ──
+      case "icicle-crash":
+      case "ice-spinner":
+      case "ice-fang":
+      case "freeze-dry": {
+        const load = 340;
+        spawnLoadCharge(start, fromPos, 0x67e8f9, "orb", load);
+        schedule(load, () => {
+          for (let i = 0; i < 6; i++) {
+            const sky = new THREE.Vector3(toPos.x + (Math.random() - 0.5) * 1.4, 6.5 + i * 0.45, toPos.z + (Math.random() - 0.5) * 1.4);
+            const icicle = new THREE.Mesh(
+              new THREE.ConeGeometry(0.18, 1.2, 6),
+              new THREE.MeshStandardMaterial({ color: 0xa5f3fc, emissive: 0x22d3ee, emissiveIntensity: 0.55, transparent: true, opacity: 0.9 })
+            );
+            icicle.rotation.x = Math.PI;
+            icicle.position.copy(sky);
+            addItem({ type: "spinTravel", mesh: icicle, start: sky, end: end.clone(), delay: i * 0.07, life: 0, maxLife: 0.28, spinY: 6 });
+          }
+          schedule(440, () => {
+            spawnRing(end, 0x67e8f9, 0.24, 0.52, 0.4, false, 3.6);
+            spawnSparks(end, 0xe0f2fe, 20, 4.5, 5, 0.07, 0.46);
+            shake(0.28, 0.34);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: DAZZLING GLEAM / BOOMBURST / ALLURING VOICE ──
+      case "dazzling-gleam":
+      case "boomburst":
+      case "alluring-voice": {
+        const col = moveSlug === "boomburst" ? 0xf8fafc : 0xf9a8d4;
+        const load = 360;
+        spawnLoadCharge(start, fromPos, col, "orb", load);
+        schedule(load, () => {
+          for (let i = 0; i < 4; i++) {
+            spawnRing(end, col, 0.2 + i * 0.12, 0.45 + i * 0.12, 0.48, false, 4.4, i * 0.08);
+          }
+          spawnFlash(end, 0xffffff, 0.72, 0.36);
+          shake(moveSlug === "boomburst" ? 0.38 : 0.24, 0.38);
+          schedule(240, () => { if (onHit) onHit(); });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: GIGA DRAIN / POWER WHIP / WOOD HAMMER ──
+      case "giga-drain":
+      case "power-whip":
+      case "wood-hammer": {
+        const load = 340;
+        spawnLoadCharge(start, fromPos, 0x4ade80, "spiral", load);
+        schedule(load, () => {
+          if (moveSlug === "giga-drain") {
+            // Pull green energy orbs from defender back to attacker!
+            for (let i = 0; i < 12; i++) {
+              spawnSpritePuff(end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, 0)), start, 0x4ade80, 0.28, 0.12, 0.42, i * 0.035);
+            }
+          } else {
+            spawnBladeSlash(end, 0x22c55e, 0.4, 1.4, 0.36);
+            spawnBladeSlash(end, 0xbef264, -0.4, 1.35, 0.34, 0.08);
+          }
+          schedule(260, () => {
+            spawnSparks(end, 0x4ade80, 18, 4.2, 4, 0.07, 0.44);
+            shake(0.26, 0.32);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: EXTREME SPEED / U-TURN / VOLT SWITCH / FLIP TURN / ACROBATICS / DRILL RUN / COLLISION COURSE ──
+      case "extreme-speed":
+      case "u-turn":
+      case "volt-switch":
+      case "flip-turn":
+      case "acrobatics":
+      case "drill-run":
+      case "collision-course": {
+        const col = moveSlug === "volt-switch" ? 0xfacc15 : moveSlug === "flip-turn" ? 0x38bdf8 : moveSlug === "collision-course" ? 0xf97316 : moveSlug === "u-turn" ? 0x84cc16 : 0xffffff;
+        const load = 200;
+        spawnLoadCharge(start, fromPos, col, "quick", load);
+        schedule(load, () => {
+          spawnRing(start.clone().lerp(end, 0.35), col, 0.25, 0.45, 0.26, false, 3.5);
+          for (let i = 0; i < 10; i++) {
+            spawnSpritePuff(start, end, i % 2 === 0 ? 0xffffff : col, 0.24, 0.72, 0.18, i * 0.012);
+          }
+          schedule(160, () => {
+            spawnFlash(end, col, 0.62, 0.26);
+            spawnBladeSlash(end, 0xffffff, 0.15, 1.4, 0.28);
+            shake(0.3, 0.3);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: CRUNCH / BITE / SHADOW CLAW / KNOCK OFF / WICKED BLOW / DARKEST LARIAT ──
+      case "crunch":
+      case "bite":
+      case "shadow-claw":
+      case "knock-off":
+      case "wicked-blow":
+      case "darkest-lariat":
+      case "gunk-shot":
+      case "poison-jab":
+      case "dire-claw": {
+        const isPoison = /gunk|poison|dire/.test(moveSlug);
+        const col = isPoison ? 0xa855f7 : moveSlug === "shadow-claw" ? 0x7c3aed : 0x64748b;
+        const load = 240;
+        spawnLoadCharge(start, fromPos, col, "blades", load);
+        schedule(load, () => {
+          if (moveSlug === "crunch" || moveSlug === "bite") {
+            spawnBladeSlash(end.clone().add(new THREE.Vector3(0, 0.35, 0)), 0xffffff, Math.PI, 1.1, 0.28);
+            spawnBladeSlash(end.clone().add(new THREE.Vector3(0, -0.35, 0)), 0xffffff, 0, 1.1, 0.28);
+          } else if (isPoison) {
+            for (let i = 0; i < 10; i++) {
+              spawnSpritePuff(start, end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.5, 0)), 0xa855f7, 0.3, 0.95, 0.34, i * 0.02, false);
+            }
+          } else {
+            spawnBladeSlash(end, col, 0.35, 1.35, 0.34);
+          }
+          schedule(200, () => {
+            spawnSparks(end, col, 18, 4.8, 5, 0.075, 0.44);
+            shake(0.28, 0.3);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── FINAL 15 SIGNATURE MOVES (100% Roster Coverage!) ──
+      case "scorching-sands":
+      case "mud-shot": {
+        const isSand = moveSlug === "scorching-sands";
+        const col = isSand ? 0xf59e0b : 0x92400e;
+        const load = 320;
+        spawnLoadCharge(start, fromPos, col, "ground", load);
+        schedule(load, () => {
+          for (let i = 0; i < 16; i++) {
+            const jEnd = end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.5, 0));
+            spawnSpritePuff(start, jEnd, isSand && i % 2 === 0 ? 0xf97316 : col, 0.28, 0.95, 0.36, i * 0.02, isSand);
+          }
+          schedule(320, () => {
+            spawnRing(new THREE.Vector3(toPos.x, 0.2, toPos.z), col, 0.24, 0.55, 0.42, true, 3.6);
+            spawnSparks(end, isSand ? 0xfacc15 : 0xb45309, 18, 4.5, 7, 0.07, 0.46);
+            shake(0.28, 0.34);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      case "zen-headbutt":
+      case "iron-head":
+      case "facade":
+      case "double-edge":
+      case "body-slam": {
+        const col = moveSlug === "zen-headbutt" ? 0xe879f9 : moveSlug === "iron-head" ? 0xcbd5e1 : moveSlug === "facade" ? 0xf97316 : 0xf8fafc;
+        const load = 260;
+        spawnLoadCharge(start, fromPos, col, "quick", load);
+        schedule(load, () => {
+          const ram = new THREE.Mesh(
+            new THREE.SphereGeometry(0.46, 28, 20),
+            new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending })
+          );
+          ram.position.copy(start);
+          addItem({ type: "spinTravel", mesh: ram, start: start.clone(), end: end.clone(), delay: 0, life: 0, maxLife: 0.22, spinY: 14 });
+          schedule(220, () => {
+            spawnFlash(end, 0xffffff, 0.65, 0.28);
+            spawnRing(end, col, 0.22, 0.48, 0.38, false, 3.6);
+            spawnSparks(end, col, 20, 5.0, 5, 0.075, 0.45);
+            shake(moveSlug === "double-edge" || moveSlug === "body-slam" ? 0.38 : 0.28, 0.36);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      case "spectral-thief":
+      case "phantom-force":
+      case "last-respects":
+      case "payback": {
+        const col = moveSlug === "payback" ? 0x64748b : 0x7c3aed;
+        const load = moveSlug === "phantom-force" ? 500 : 320;
+        spawnLoadCharge(start, fromPos, col, "spiral", load);
+        schedule(load, () => {
+          const count = moveSlug === "last-respects" ? 14 : 6;
+          for (let i = 0; i < count; i++) {
+            const ang = (i / count) * Math.PI * 2;
+            const ghostStart = end.clone().add(new THREE.Vector3(Math.cos(ang) * 1.6, 0.5 + (i % 3) * 0.45, Math.sin(ang) * 1.6));
+            spawnSpritePuff(ghostStart, end, i % 2 === 0 ? 0xa855f7 : 0x1e1b4b, 0.34, 0.14, 0.36, i * 0.035);
+          }
+          schedule(moveSlug === "last-respects" ? 420 : 240, () => {
+            spawnBladeSlash(end, 0xc084fc, 0.45, 1.45, 0.38);
+            spawnFlash(end, 0xa855f7, 0.6, 0.3);
+            spawnSparks(end, 0xd8b4fe, 20, 4.6, 3, 0.075, 0.48);
+            shake(0.32, 0.36);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      case "tachyon-cutter": {
+        const load = 280;
+        spawnLoadCharge(start, fromPos, 0x38bdf8, "blades", load);
+        schedule(load, () => {
+          for (let i = 0; i < 2; i++) {
+            schedule(i * 150, () => {
+              spawnBladeSlash(end, i === 0 ? 0x7dd3fc : 0xffffff, i === 0 ? 0.55 : -0.55, 1.5, 0.34);
+              spawnRing(start.clone().lerp(end, 0.5), 0x38bdf8, 0.18, 0.34, 0.28, false, 3.2);
+              shake(0.24, 0.2);
+            });
+          }
+          schedule(360, () => {
+            spawnSparks(end, 0xbae6fd, 22, 5.0, 4, 0.07, 0.46);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      case "ruination": {
+        const load = 480;
+        spawnLoadCharge(start, fromPos, 0x475569, "ground", load);
+        schedule(load, () => {
+          const pillar = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.15, 0.85, 6.2, 36, 1, true),
+            new THREE.MeshBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.7, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+          );
+          pillar.position.set(toPos.x, 2.9, toPos.z);
+          addItem({ type: "fade", mesh: pillar, life: 0, maxLife: 0.65 });
+          spawnRing(new THREE.Vector3(toPos.x, 0.2, toPos.z), 0x94a3b8, 0.35, 0.75, 0.55, true, 4.8);
+          spawnSparks(end, 0xcbd5e1, 24, 5.2, 6, 0.08, 0.54);
+          shake(0.46, 0.52);
+          schedule(240, () => { if (onHit) onHit(); });
+        });
+        break;
+      }
+
+      case "play-rough": {
+        const load = 260;
+        spawnLoadCharge(start, fromPos, 0xf9a8d4, "quick", load);
+        schedule(load, () => {
+          for (let i = 0; i < 6; i++) {
+            schedule(i * 70, () => {
+              const p = end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.8, 0));
+              spawnFlash(p, i % 2 === 0 ? 0xf9a8d4 : 0xffffff, 0.28, 0.2);
+              spawnRing(p, 0xf472b6, 0.1, 0.24, 0.24, false, 2.2);
+              shake(0.18, 0.12);
+            });
+          }
+          schedule(440, () => {
+            spawnSparks(end, 0xf9a8d4, 18, 4.4, 3.5, 0.07, 0.44);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── TYPE & CLASS-AWARE FALLBACK (still has Load -> Fire -> Impact!) ──
+      default: {
+        const isPhys = meta.damageClass === "physical";
+        const loadStyle = isPhys ? "blades" : "orb";
+        const load = isPhys ? 260 : 420;
+        spawnLoadCharge(start, fromPos, fallbackColorHex, loadStyle, load);
+        schedule(load, () => {
+          if (isPhys) {
+            spawnBladeSlash(end, fallbackColorHex, (Math.random() - 0.5) * 1.2, 1.35, 0.34);
+          } else {
+            const orb = new THREE.Mesh(
+              new THREE.OctahedronGeometry(0.36, 1),
+              new THREE.MeshBasicMaterial({ color: fallbackColorHex, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending })
+            );
+            orb.position.copy(start);
+            addItem({ type: "spinTravel", mesh: orb, start: start.clone(), end: end.clone(), delay: 0, life: 0, maxLife: 0.32, spinY: 16 });
+          }
+          schedule(isPhys ? 160 : 320, () => {
+            spawnFlash(end, 0xffffff, 0.5, 0.26);
+            spawnRing(end, fallbackColorHex, 0.24, 0.5, 0.36, false, 3.2);
+            spawnSparks(end, fallbackColorHex, 16, 4.4, 5, 0.07, 0.44);
+            shake(0.24, 0.28);
+            if (onHit) onHit();
+          });
+        });
+      }
     }
   }
 
-  function update(dt) {
+  function update(dt, elapsed) {
+    if (WATER_TEX) WATER_TEX.offset.y = -elapsed * 4.5;
+
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i];
-      if (it.delay > 0) {
+      if (it.delay && it.delay > 0) {
         it.delay -= dt;
         it.mesh.visible = false;
         continue;
       }
       it.mesh.visible = true;
       it.life += dt;
-      const p = Math.min(it.life / (it.maxLife || 0.3), 1);
+      const p = Math.min(it.life / it.maxLife, 1);
 
-      if (it.start && it.end) {
-        it.mesh.position.lerpVectors(it.start, it.end, p);
-      } else if (it.vel) {
-        it.mesh.position.addScaledVector(it.vel, dt);
-        if (it.gravity) it.vel.y -= it.gravity * dt;
-      }
-
-      if (it.spinX) it.mesh.rotation.x += it.spinX * dt;
-      if (it.spinY) it.mesh.rotation.y += it.spinY * dt;
-      if (it.spinZ) it.mesh.rotation.z += it.spinZ * dt;
-
-      if (it.scaleStart !== undefined && it.scaleEnd !== undefined) {
-        const s = it.scaleStart + (it.scaleEnd - it.scaleStart) * p;
+      if (it.type === "scaleFade") {
+        it.mesh.scale.setScalar(1 + p * (it.scaleEnd - 1));
+        it.mesh.material.opacity = 1 - p;
+      } else if (it.type === "chargeGrow") {
+        const s = 0.25 + p * (it.scaleEnd - 0.25);
         it.mesh.scale.setScalar(s);
-      } else if (it.type === "flash" || it.type === "ring") {
-        it.mesh.scale.setScalar(1 + p * ((it.scaleEnd || 3) - 1));
-      }
-
-      if (it.mesh.material && "opacity" in it.mesh.material && !it.keepOpacity) {
-        it.mesh.material.opacity = Math.max(0, 1 - p);
+        it.mesh.material.opacity = Math.sin(p * Math.PI * 0.85);
+      } else if (it.type === "chargeShrink") {
+        const s = it.scaleStart * (1 - p * 0.72);
+        it.mesh.scale.setScalar(s);
+        it.mesh.rotation.z += dt * 4;
+        it.mesh.material.opacity = 1 - p * 0.3;
+      } else if (it.type === "fade" || it.type === "waterBeam") {
+        it.mesh.material.opacity = 1 - p * p;
+      } else if (it.type === "slash") {
+        it.mesh.scale.setScalar(0.75 + p * 0.65);
+        it.mesh.material.opacity = 1 - p;
+      } else if (it.type === "spike") {
+        const rise = p < 0.25 ? p / 0.25 : 1 - (p - 0.25) / 0.75;
+        it.mesh.scale.y = Math.max(0.05, rise);
+        it.mesh.material.opacity = Math.max(0, 0.85 * (1 - Math.max(0, p - 0.4) / 0.6));
+      } else if (it.type === "spinTravel") {
+        it.mesh.position.lerpVectors(it.start, it.end, p);
+        it.mesh.rotation.y += dt * (it.spinY || 12);
+      } else if (it.type === "ringTravel") {
+        it.mesh.position.lerpVectors(it.start, it.end, p);
+        it.mesh.scale.setScalar(0.6 + p * (it.scaleEnd - 0.6));
+        it.mesh.material.opacity = 1 - p * 0.7;
+      } else if (it.type === "spriteTravel") {
+        it.mesh.position.lerpVectors(it.start, it.end, p);
+        it.mesh.scale.setScalar(it.scaleStart + (it.scaleEnd - it.scaleStart) * p);
+        it.mesh.material.opacity = (1 - p) * 0.9;
+      } else if (it.type === "physics" || it.type === "rock") {
+        it.mesh.position.addScaledVector(it.vel, dt);
+        it.vel.y -= it.gravity * dt;
+        if (it.type === "rock") {
+          it.mesh.rotation.x += dt * 4.5;
+          it.mesh.rotation.z += dt * 3.2;
+          if (it.mesh.position.y < 0.12) { it.mesh.position.y = 0.12; it.vel.y *= -0.25; }
+        }
+        if (it.mesh.material.transparent) it.mesh.material.opacity = 1 - p;
       }
 
       if (p >= 1) {
+        if (it.onEnd) it.onEnd();
         scene.remove(it.mesh);
         items.splice(i, 1);
       }
     }
   }
 
-  return { playMove, update };
+  return { playMove, spawnFlash, spawnRing, spawnSparks, update };
 }
