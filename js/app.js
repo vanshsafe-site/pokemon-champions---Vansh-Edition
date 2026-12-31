@@ -110,6 +110,22 @@ let lockCountdown = 0;
 let lockInterval = null;
 let breakCamActive = false;
 let breakCamIndex = 0;
+let moveCamShot = null; // { pos, look, speed }
+let moveCamSeq = 0;
+
+// Camera angles for attack charge (focus attacker) & impact (switch to defender)
+const MOVE_CHARGE_CAMS = {
+  player: { pos: new THREE.Vector3(-4.15, 1.85, 4.95), look: new THREE.Vector3(-1.95, 1.1, 2.75), speed: 0.11 },
+  foe:    { pos: new THREE.Vector3(5.05, 2.05, -5.75), look: new THREE.Vector3(2.75, 1.15, -3.45), speed: 0.11 },
+};
+const MOVE_HIT_CAMS = {
+  player: { pos: new THREE.Vector3(0.85, 1.95, 0.35),  look: new THREE.Vector3(-1.95, 1.05, 2.75), speed: 0.14 },
+  foe:    { pos: new THREE.Vector3(-0.35, 2.15, -0.55), look: new THREE.Vector3(2.75, 1.15, -3.45), speed: 0.14 },
+};
+const MOVE_WIDE_HIT_CAMS = {
+  player: { pos: new THREE.Vector3(2.35, 2.8, 1.4),    look: new THREE.Vector3(-1.95, 0.85, 2.75), speed: 0.12 },
+  foe:    { pos: new THREE.Vector3(-1.95, 2.95, -0.9), look: new THREE.Vector3(2.75, 0.9, -3.45), speed: 0.12 },
+};
 
 // Camera shake state driven by bespoke move VFX (Earthquake, Flare Blitz, Outrage, etc.)
 let shakeTime = 0;
@@ -1392,6 +1408,8 @@ function endBattle(playerWon) {
   battleOver = true;
   busy = false;
   forcedSwitchActive = false;
+  moveCamShot = null;
+  moveCamSeq++;
   document.getElementById("switch-modal").classList.add("hidden");
   const pAlive = playerBattleTeam.filter((m) => !m.fainted).length;
   const fAlive = foeBattleTeam.filter((m) => !m.fainted).length;
@@ -1581,7 +1599,23 @@ function performAttack(attackerSide, move, onDone) {
   playMoveSfx();
 
   const moveSlug = move.slug || String(move.name || "").toLowerCase().replace(/\s+/g, "-");
+  const isWideMove = /earthquake|earth-power|headlong-rush|high-horsepower|draco-meteor|solar-beam|hydro-pump|flare-blitz|outrage|make-it-rain/.test(moveSlug);
+  const seq = ++moveCamSeq;
+
+  // Phase 1: Focus camera closely on the attacking Pokémon while the move charges/loads
+  moveCamShot = MOVE_CHARGE_CAMS[attackerSide];
+
+  // Phase 2: Right before impact, sweep to the defending Pokémon side (just like official Pokémon games)
+  const hitCamPreDelay = move.damageClass === "physical" ? 260 : 420;
+  setTimeout(() => {
+    if (seq !== moveCamSeq || battleOver) return;
+    moveCamShot = isWideMove ? MOVE_WIDE_HIT_CAMS[defenderSide] : MOVE_HIT_CAMS[defenderSide];
+  }, hitCamPreDelay);
+
   moveVfx.playMove(moveSlug, slots[attackerSide].pos, slots[defenderSide].pos, TYPE_COLORS[move.type] || "#38bdf8", () => {
+    if (seq === moveCamSeq && !battleOver) {
+      moveCamShot = isWideMove ? MOVE_WIDE_HIT_CAMS[defenderSide] : MOVE_HIT_CAMS[defenderSide];
+    }
     playDamageSfx(mult);
     spawnDamagePopup(slots[defenderSide].pos, dmg, mult, crit);
     if (attackerSide === "player") {
@@ -1613,6 +1647,7 @@ function performAttack(attackerSide, move, onDone) {
 
       setTimeout(() => {
         recallPokemonToBall(defenderSide, () => {
+          moveCamShot = null;
           const remaining = defTeam.some((m) => !m.fainted);
           if (!remaining) {
             endBattle(defenderSide === "foe");
@@ -1636,7 +1671,12 @@ function performAttack(attackerSide, move, onDone) {
       }, 450);
       return;
     }
-    if (onDone) setTimeout(onDone, 950);
+    if (onDone) {
+      setTimeout(() => {
+        if (seq === moveCamSeq) moveCamShot = null;
+        onDone();
+      }, 950);
+    }
   }, { type: move.type, damageClass: move.damageClass });
 }
 
@@ -1928,6 +1968,8 @@ const goHome = () => {
   battleOver = false;
   busy = false;
   forcedSwitchActive = false;
+  moveCamShot = null;
+  moveCamSeq++;
   matchStats = { turns: 0, kos: 0, crits: 0, superHits: 0, totalDamage: 0, switches: 0 };
   document.getElementById("switch-modal").classList.add("hidden");
   document.getElementById("result-modal").classList.add("hidden");
@@ -2060,6 +2102,10 @@ function animate() {
       currentCamLook.lerp(FIXED_CAM_LOOK, 0.12);
       camera.lookAt(currentCamLook);
     }
+  } else if (moveCamShot && !battleOver) {
+    camera.position.lerp(moveCamShot.pos, moveCamShot.speed);
+    currentCamLook.lerp(moveCamShot.look, Math.min(0.22, moveCamShot.speed * 1.25));
+    camera.lookAt(currentCamLook);
   } else if (breakCamActive && !battleOver) {
     const shot = BREAK_CAMERA_SHOTS[breakCamIndex];
     camera.position.lerp(shot.pos, 0.055);
