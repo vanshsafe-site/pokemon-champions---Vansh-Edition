@@ -226,14 +226,17 @@ const STADIUM_THEMES = [
 ];
 let themeIdx = 0;
 let currentTheme = STADIUM_THEMES[0];
+let autoThemeTimer = 0;
+const AUTO_THEME_INTERVAL = 18; // seconds between automatic smooth arena transitions
 const _tCol = new THREE.Color();
 
-function cycleStadiumTheme() {
+function cycleStadiumTheme(silent = false) {
   themeIdx = (themeIdx + 1) % STADIUM_THEMES.length;
   currentTheme = STADIUM_THEMES[themeIdx];
+  autoThemeTimer = 0;
   const btn = document.getElementById("btn-theme");
   if (btn) btn.textContent = currentTheme.label;
-  showToast(`Stadium transitioning → ${currentTheme.label.replace("Arena: ", "")}`, "skip");
+  if (!silent) showToast(`Stadium transitioning → ${currentTheme.label.replace("Arena: ", "")}`, "skip");
 }
 
 // Procedural Stadium Environment Reflections
@@ -2073,6 +2076,14 @@ function animate() {
   }
 
   moveVfx.update(dt, t);
+
+  // Automatically cycle stadium themes smoothly every 18s during battle
+  if (!battleOver) {
+    autoThemeTimer += dt;
+    if (autoThemeTimer >= AUTO_THEME_INTERVAL) {
+      cycleStadiumTheme(true);
+    }
+  }
 
   // Smooth live transition of stadium theme right inside the single battle arena!
   const lerpK = 0.04;
