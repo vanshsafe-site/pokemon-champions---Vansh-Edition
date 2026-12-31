@@ -85,7 +85,9 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "hi
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.92;
+renderer.toneMappingExposure = 1.02;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -129,20 +131,70 @@ const BREAK_CAMERA_SHOTS = [
   { pos: new THREE.Vector3(0.4, 6.8, 8.6),    look: new THREE.Vector3(0.4, 0.9, -0.35) },   // High stadium sweep
 ];
 
-// Balanced 3-Point Stadium Lighting
-scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e1b4b, 0.72));
-const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.15);
+// Balanced 3-Point Stadium Lighting with Real Soft Shadows
+scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e1b4b, 0.78));
+const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.35);
 keyLight.position.set(5, 14, 7);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.camera.near = 2;
+keyLight.shadow.camera.far = 36;
+keyLight.shadow.camera.left = -10;
+keyLight.shadow.camera.right = 10;
+keyLight.shadow.camera.top = 10;
+keyLight.shadow.camera.bottom = -10;
+keyLight.shadow.bias = -0.0005;
 scene.add(keyLight);
-const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.72);
+const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.85);
 rimLight.position.set(-7, 7, -8);
 scene.add(rimLight);
-const warmRim = new THREE.DirectionalLight(0xfbbf24, 0.35);
+const warmRim = new THREE.DirectionalLight(0xfbbf24, 0.45);
 warmRim.position.set(7, 4, -4);
 scene.add(warmRim);
-const overheadLight = new THREE.SpotLight(0xffffff, 1.85, 42, Math.PI * 0.38, 0.55, 1.0);
+const overheadLight = new THREE.SpotLight(0xffffff, 2.2, 42, Math.PI * 0.4, 0.55, 1.0);
 overheadLight.position.set(0, 12.5, 0);
 scene.add(overheadLight);
+
+// ── Custom GLSL Atmospheric Night-Stadium Sky Dome ──
+const skyUniforms = { uTime: { value: 0 } };
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(75, 48, 32),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: skyUniforms,
+    vertexShader: `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec3 vWorldPos;
+      void main() {
+        vec3 dir = normalize(vWorldPos);
+        float h = clamp(dir.y, 0.0, 1.0);
+        vec3 horizon = vec3(0.08, 0.09, 0.24);
+        vec3 mid = vec3(0.03, 0.045, 0.14);
+        vec3 zenith = vec3(0.01, 0.015, 0.05);
+        vec3 col = mix(horizon, mid, smoothstep(0.0, 0.35, h));
+        col = mix(col, zenith, smoothstep(0.28, 0.92, h));
+        // Subtle animated aurora shimmer in the upper night sky
+        float wave = sin(dir.x * 5.0 + uTime * 0.25) * cos(dir.z * 4.5 - uTime * 0.18);
+        float band = smoothstep(0.12, 0.38, h) * (1.0 - smoothstep(0.38, 0.72, h));
+        col += mix(vec3(0.05, 0.22, 0.38), vec3(0.22, 0.07, 0.28), wave * 0.5 + 0.5) * band * 0.28;
+        // Soft stadium light-pollution glow around the horizon rim
+        float rim = exp(-h * 9.5);
+        col += vec3(0.25, 0.14, 0.32) * rim * 0.45;
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  })
+);
+scene.add(skyDome);
 
 // Procedural Stadium Environment Reflections
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -229,13 +281,121 @@ function makeLedBannerTexture() {
 const ledBannerTex = makeLedBannerTexture();
 const glowDotTex = makeGlowDotTexture();
 
-// Stadium Floor + Soft-Glowing Instanced LED Dots
+// ── Custom GLSL Photorealistic Wet-Obsidian Holographic Stadium Floor ──
+const floorUniforms = {
+  uTime: { value: 0 },
+  uPlayerPos: { value: new THREE.Vector2(-1.95, 2.75) },
+  uFoePos: { value: new THREE.Vector2(2.75, -3.45) },
+  uPlayerCol: { value: new THREE.Color(0x38bdf8) },
+  uFoeCol: { value: new THREE.Color(0xfacc15) },
+};
 const floor = new THREE.Mesh(
-  new THREE.CircleGeometry(24, 64),
-  new THREE.MeshStandardMaterial({ color: 0x070c1c, roughness: 0.22, metalness: 0.55 })
+  new THREE.CircleGeometry(24, 96),
+  new THREE.ShaderMaterial({
+    uniforms: floorUniforms,
+    vertexShader: `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec2 uPlayerPos;
+      uniform vec2 uFoePos;
+      uniform vec3 uPlayerCol;
+      uniform vec3 uFoeCol;
+      varying vec3 vWorldPos;
+
+      void main() {
+        vec2 p = vWorldPos.xz;
+        float dist = length(p);
+        vec3 base = vec3(0.025, 0.036, 0.088);
+
+        // Subtle high-tech arena grid lines
+        vec2 grid = abs(fract(p * 1.15 - 0.5) - 0.5) / fwidth(p * 1.15);
+        float line = 1.0 - min(min(grid.x, grid.y), 1.0);
+        base += vec3(0.09, 0.16, 0.32) * line * 0.24 * (1.0 - smoothstep(8.0, 20.0, dist));
+
+        // Crisp anti-aliased Championship center ring & divider line
+        float rOuter = smoothstep(0.09, 0.0, abs(dist - 4.8));
+        float rInner = smoothstep(0.07, 0.0, abs(dist - 1.55));
+        float centerBand = smoothstep(0.06, 0.0, abs(p.x * 0.78 + p.y * 0.62));
+        base += vec3(0.28, 0.72, 1.0) * rOuter * 0.55;
+        base += vec3(0.98, 0.82, 0.25) * rInner * 0.65;
+        base += vec3(0.35, 0.55, 0.95) * centerBand * smoothstep(5.0, 1.2, abs(dist - 1.55)) * 0.22;
+
+        // Animated energy pulse sweeping outward from center
+        float pulseR = mod(uTime * 2.2, 16.0);
+        float pulse = smoothstep(0.75, 0.0, abs(dist - pulseR)) * (1.0 - pulseR / 16.0);
+        base += vec3(0.22, 0.78, 1.0) * pulse * 0.28;
+
+        // Dynamic Fresnel reflection sheen from overhead stadium lights
+        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+        float fresnel = pow(1.0 - max(viewDir.y, 0.0), 3.2);
+        base += vec3(0.14, 0.22, 0.42) * fresnel * 0.62;
+
+        // Wet specular stage glow pools radiating beneath both fighters
+        float dp = length(p - uPlayerPos);
+        float df = length(p - uFoePos);
+        base += uPlayerCol * exp(-dp * dp * 0.16) * 0.42;
+        base += uFoeCol * exp(-df * df * 0.16) * 0.42;
+
+        // Smooth edge vignette into stadium wall shadow
+        float vig = 1.0 - smoothstep(10.0, 22.0, dist);
+        base *= (0.45 + 0.55 * vig);
+
+        gl_FragColor = vec4(base, 1.0);
+      }
+    `,
+  })
 );
 floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
 scene.add(floor);
+
+// Subtle GLSL Volumetric Overhead Spotlight Cones illuminating both stages
+function createVolumetricCone(targetPos, colorHex) {
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: { uColor: { value: new THREE.Color(colorHex) } },
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+      void main() {
+        vUv = uv;
+        vNormalView = normalize(normalMatrix * normal);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vViewPos = -mv.xyz;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+      void main() {
+        float vertical = smoothstep(0.0, 0.45, vUv.y) * (1.0 - smoothstep(0.75, 1.0, vUv.y));
+        float rim = abs(dot(normalize(vNormalView), normalize(vViewPos)));
+        float alpha = vertical * pow(rim, 1.5) * 0.085;
+        gl_FragColor = vec4(uColor, alpha);
+      }
+    `,
+  });
+  const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 2.35, 13.5, 32, 1, true), mat);
+  cone.position.set(targetPos.x, 6.75, targetPos.z);
+  scene.add(cone);
+  return cone;
+}
+createVolumetricCone(new THREE.Vector3(-1.95, 0, 2.75), 0x38bdf8);
+createVolumetricCone(new THREE.Vector3(2.75, 0, -3.45), 0xfacc15);
 
 const dotGeo = new THREE.PlaneGeometry(0.32, 0.32);
 dotGeo.rotateX(-Math.PI / 2);
@@ -419,8 +579,9 @@ function createPokemonStage(accentColor) {
   const stage = new THREE.Group();
   const base = new THREE.Mesh(
     new THREE.CylinderGeometry(1.22, 1.38, 0.14, 64),
-    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.72 })
+    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.22, metalness: 0.78 })
   );
+  base.receiveShadow = true;
   base.position.y = 0.07;
   stage.add(base);
   const inner = new THREE.Mesh(
@@ -750,6 +911,8 @@ function attachTypeAura(model, pivot, types, scaledBounds) {
   // 1. Subtle bone-tracked emissive tint on the model itself (100% locked to animation!)
   model.traverse((child) => {
     if (!child.isMesh || !child.material) return;
+    child.castShadow = true;
+    child.receiveShadow = true;
     const mats = Array.isArray(child.material) ? child.material : [child.material];
     mats.forEach((m) => {
       if ("emissive" in m) {
@@ -760,17 +923,46 @@ function attachTypeAura(model, pivot, types, scaledBounds) {
     });
   });
 
-  // 2. Soft vertical energy shroud fading upward from the stage around the whole body
-  const shroudGeo = new THREE.CylinderGeometry(w * 1.15, w * 0.95, h * 1.18, 28, 1, true);
-  shroudGeo.translate(0, h * 0.56, 0);
-  const shroudMat = new THREE.MeshBasicMaterial({
-    color: col1,
-    map: rayTex,
+  // 2. Custom GLSL Holographic Fresnel Energy Shroud (smooth view-dependent rim glow)
+  const shroudGeo = new THREE.CylinderGeometry(w * 1.18, w * 0.96, h * 1.22, 48, 1, true);
+  shroudGeo.translate(0, h * 0.58, 0);
+  const shroudMat = new THREE.ShaderMaterial({
     transparent: true,
-    opacity: 0.16,
-    side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
     depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uColor1: { value: col1.clone() },
+      uColor2: { value: col2.clone() },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+      void main() {
+        vUv = uv;
+        vNormalView = normalize(normalMatrix * normal);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vViewPos = -mv.xyz;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uColor1;
+      uniform vec3 uColor2;
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+      void main() {
+        float fresnel = pow(1.0 - abs(dot(normalize(vNormalView), normalize(vViewPos))), 2.2);
+        float vertical = smoothstep(0.0, 0.22, vUv.y) * (1.0 - smoothstep(0.45, 1.0, vUv.y));
+        float scan = 0.65 + 0.35 * sin(vUv.y * 28.0 - uTime * 5.0);
+        vec3 col = mix(uColor1, uColor2, vUv.y);
+        gl_FragColor = vec4(col, fresnel * vertical * scan * 0.48);
+      }
+    `,
   });
   const shroud = new THREE.Mesh(shroudGeo, shroudMat);
   pivot.add(shroud);
@@ -829,7 +1021,11 @@ function attachTypeAura(model, pivot, types, scaledBounds) {
 function updateTypeAura(aura, dt, t) {
   if (!aura) return;
   const pulse = 0.86 + Math.sin(t * 2.4 + aura.phase) * 0.14;
-  aura.shroudMat.opacity = 0.12 + Math.sin(t * 2.1 + aura.phase) * 0.05;
+  if (aura.shroudMat.uniforms?.uTime) {
+    aura.shroudMat.uniforms.uTime.value = t;
+  } else {
+    aura.shroudMat.opacity = 0.12 + Math.sin(t * 2.1 + aura.phase) * 0.05;
+  }
   aura.shroud.rotation.y = t * 0.35;
   aura.haloMat.opacity = 0.19 + Math.sin(t * 1.8 + aura.phase) * 0.05;
   aura.halo.scale.set(aura.haloScale * pulse, aura.haloScale * 1.05 * pulse, 1);
@@ -1583,7 +1779,11 @@ function animate() {
 
   moveVfx.update(dt, t);
 
-  // Stadium & starry sky idle animations
+  // Stadium, GLSL shaders & starry sky idle animations
+  skyUniforms.uTime.value = t;
+  floorUniforms.uTime.value = t;
+  if (slots.player.data?.types?.[0]) floorUniforms.uPlayerCol.value.set(TYPE_COLORS[slots.player.data.types[0]] || "#38bdf8");
+  if (slots.foe.data?.types?.[0]) floorUniforms.uFoeCol.value.set(TYPE_COLORS[slots.foe.data.types[0]] || "#facc15");
   ledBannerTex.offset.x = t * 0.06;
   arches.forEach((arch, i) => { arch.material.opacity = 0.55 + Math.sin(t * 2.2 + i * 0.55) * 0.35; });
   motes.rotation.y = t * 0.04;
