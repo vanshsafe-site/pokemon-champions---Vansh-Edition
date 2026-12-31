@@ -742,6 +742,365 @@ export function createMoveVfxSystem(scene, camera, onShake) {
         break;
       }
 
+      // ── SHOWDOWN CHOREOGRAPHY: DARK PULSE / SNARL / HEX / SLUDGE WAVE ──
+      case "dark-pulse":
+      case "snarl":
+      case "hex":
+      case "sludge-wave":
+      case "foul-play": {
+        const col = moveSlug === "sludge-wave" ? 0xa855f7 : moveSlug === "hex" ? 0x7c3aed : 0x6b21a8;
+        const load = 380;
+        spawnLoadCharge(start, fromPos, col, "spiral", load);
+        schedule(load, () => {
+          for (let i = 0; i < 4; i++) {
+            const torus = new THREE.Mesh(
+              new THREE.TorusGeometry(0.42, 0.085, 16, 48),
+              new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? col : 0x1e1b4b, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+            );
+            torus.position.copy(start);
+            torus.lookAt(end);
+            addItem({ type: "ringTravel", mesh: torus, start: start.clone(), end: end.clone(), delay: i * 0.09, life: 0, maxLife: 0.42, scaleEnd: 2.7 });
+          }
+          for (let i = 0; i < 12; i++) {
+            spawnSpritePuff(start, end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.5, 0)), col, 0.35, 1.1, 0.44, i * 0.03, false);
+          }
+          schedule(440, () => {
+            spawnRing(end, col, 0.22, 0.46, 0.38, false, 3.4);
+            spawnSparks(end, col, 16, 4.0, 2.2, 0.07, 0.44);
+            shake(0.24, 0.3);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: VOLT TACKLE / WILD CHARGE ──
+      case "volt-tackle":
+      case "wild-charge": {
+        const load = 320;
+        spawnLoadCharge(start, fromPos, 0xfacc15, "electric", load);
+        schedule(load, () => {
+          const orb = new THREE.Mesh(
+            new THREE.SphereGeometry(0.55, 28, 20),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending })
+          );
+          orb.position.copy(start);
+          addItem({ type: "spinTravel", mesh: orb, start: start.clone(), end: end.clone(), delay: 0, life: 0, maxLife: 0.3, spinY: 20 });
+          for (let i = 0; i < 3; i++) {
+            schedule(i * 75, () => spawnLightningBolt(start, end, 0xfef08a, 0.2, 0.55, 8));
+          }
+          schedule(290, () => {
+            spawnFlash(end, 0xffffff, 0.8, 0.34);
+            spawnSparks(end, 0xfacc15, 24, 5.6, 5, 0.08, 0.48);
+            shake(0.38, 0.45);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: OUTRAGE / DRAGON CLAW / GLAIVE RUSH ──
+      case "outrage":
+      case "dragon-claw":
+      case "glaive-rush": {
+        const load = moveSlug === "outrage" ? 480 : 280;
+        spawnLoadCharge(start, fromPos, moveSlug === "outrage" ? 0xef4444 : 0x6366f1, "flame", load);
+        schedule(load, () => {
+          const col = moveSlug === "outrage" ? 0xef4444 : 0x6366f1;
+          spawnBladeSlash(end, col, 0.35, 1.4, 0.36);
+          spawnBladeSlash(end, 0xc084fc, -0.45, 1.35, 0.34, 0.08);
+          if (moveSlug === "outrage") {
+            const pillar = new THREE.Mesh(
+              new THREE.CylinderGeometry(1.05, 0.7, 5.5, 32, 1, true),
+              new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+            );
+            pillar.position.set(toPos.x, 2.6, toPos.z);
+            addItem({ type: "fade", mesh: pillar, life: 0, maxLife: 0.65 });
+          }
+          schedule(210, () => {
+            spawnRing(new THREE.Vector3(toPos.x, 0.2, toPos.z), col, 0.3, 0.65, 0.44, true, 4.0);
+            spawnSparks(end, col, 22, 5.2, 3, 0.08, 0.5);
+            shake(moveSlug === "outrage" ? 0.42 : 0.3, 0.42);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: CLOSE COMBAT / FLURRY FIGHTING MOVES ──
+      case "close-combat":
+      case "superpower":
+      case "rage-fist":
+      case "drain-punch":
+      case "body-press":
+      case "low-kick":
+      case "heavy-slam": {
+        const hits = moveSlug === "close-combat" ? 7 : moveSlug === "rage-fist" ? 5 : 3;
+        const col = moveSlug === "rage-fist" ? 0x7c3aed : moveSlug === "heavy-slam" ? 0x94a3b8 : 0xf97316;
+        const load = 260;
+        spawnLoadCharge(start, fromPos, col, "quick", load);
+        schedule(load, () => {
+          for (let i = 0; i < hits; i++) {
+            schedule(i * 75, () => {
+              const p = end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.95, (Math.random() - 0.5) * 0.85, (Math.random() - 0.5) * 0.5));
+              spawnFlash(p, i % 2 === 0 ? col : 0xef4444, 0.3, 0.2);
+              spawnRing(p, 0xfef08a, 0.12, 0.26, 0.22, false, 2.4);
+              shake(0.2, 0.14);
+            });
+          }
+          schedule(hits * 75 + 80, () => {
+            spawnSparks(end, col, 18, 4.8, 5, 0.07, 0.44);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: ELEMENTAL PUNCHES (Fire / Ice / Thunder) ──
+      case "fire-punch":
+      case "ice-punch":
+      case "thunder-punch": {
+        const col = moveSlug === "fire-punch" ? 0xf97316 : moveSlug === "ice-punch" ? 0x67e8f9 : 0xfacc15;
+        const load = 260;
+        spawnLoadCharge(start, fromPos, col, moveSlug === "thunder-punch" ? "electric" : moveSlug === "fire-punch" ? "flame" : "orb", load);
+        schedule(load, () => {
+          const fist = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.45, 1),
+            new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending })
+          );
+          fist.position.copy(end);
+          addItem({ type: "scaleFade", mesh: fist, life: 0, maxLife: 0.34, scaleEnd: 2.3 });
+          if (moveSlug === "thunder-punch") {
+            for (let i = 0; i < 4; i++) {
+              const a = end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 1.4));
+              spawnLightningBolt(end, a, 0xfef08a, 0.28, 0.35, 6);
+            }
+          } else if (moveSlug === "fire-punch") {
+            for (let i = 0; i < 14; i++) {
+              spawnSpritePuff(end, end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.6, 0.8 + Math.random(), (Math.random() - 0.5) * 1.6)), i % 2 === 0 ? 0xfef08a : 0xef4444, 0.35, 1.2, 0.44, i * 0.015);
+            }
+          } else {
+            spawnRing(end, 0xa5f3fc, 0.22, 0.5, 0.38, false, 3.4);
+          }
+          spawnSparks(end, col, 18, 4.8, 4, 0.07, 0.44);
+          shake(0.3, 0.32);
+          schedule(120, () => { if (onHit) onHit(); });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: HURRICANE / AEROBLAST (Spinning wind vortex!) ──
+      case "hurricane":
+      case "aeroblast": {
+        const load = 420;
+        spawnLoadCharge(start, fromPos, 0xbae6fd, "spiral", load);
+        schedule(load, () => {
+          for (let i = 0; i < 5; i++) {
+            const ring = new THREE.Mesh(
+              new THREE.TorusGeometry(0.55 + i * 0.22, 0.065, 14, 42),
+              new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xe0f2fe : 0x7dd3fc, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false })
+            );
+            ring.rotation.x = Math.PI / 2;
+            ring.position.set(toPos.x, 0.35 + i * 0.55, toPos.z);
+            addItem({ type: "chargeShrink", mesh: ring, life: 0, maxLife: 0.65, scaleStart: 1.55 });
+          }
+          schedule(240, () => {
+            spawnSparks(end, 0xe0f2fe, 20, 4.8, 1.5, 0.07, 0.48);
+            shake(0.3, 0.36);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: SURF / WAVE CRASH / LIQUIDATION / WATER PULSE ──
+      case "surf":
+      case "wave-crash":
+      case "liquidation":
+      case "water-pulse": {
+        const load = 380;
+        spawnLoadCharge(start, fromPos, 0x0ea5e9, "spiral", load);
+        schedule(load, () => {
+          WATER_TEX.needsUpdate = true;
+          const waveGeo = new THREE.CylinderGeometry(0.95, 1.15, 2.8, 32, 1, true, 0, Math.PI);
+          waveGeo.rotateZ(Math.PI / 2);
+          const wave = new THREE.Mesh(
+            waveGeo,
+            new THREE.MeshBasicMaterial({ map: WATER_TEX, color: 0x38bdf8, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+          );
+          wave.position.copy(start);
+          wave.lookAt(end);
+          addItem({ type: "ringTravel", mesh: wave, start: start.clone(), end: end.clone(), delay: 0, life: 0, maxLife: 0.42, scaleEnd: 1.8 });
+          schedule(340, () => {
+            spawnRing(new THREE.Vector3(toPos.x, 0.2, toPos.z), 0x7dd3fc, 0.3, 0.6, 0.44, true, 4.0);
+            spawnSparks(end, 0xbae6fd, 22, 4.8, 7.5, 0.075, 0.5);
+            shake(0.3, 0.36);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: STONE EDGE / ROCK SLIDE / STONE AXE / SALT CURE / POWER GEM ──
+      case "stone-edge":
+      case "rock-slide":
+      case "stone-axe":
+      case "salt-cure":
+      case "power-gem": {
+        const col = moveSlug === "power-gem" ? 0xf0abfc : moveSlug === "salt-cure" ? 0xe2e8f0 : 0xa16207;
+        const load = 360;
+        spawnLoadCharge(start, fromPos, col, "ground", load);
+        schedule(load, () => {
+          for (let i = 0; i < 8; i++) {
+            const ang = (i / 8) * Math.PI * 2;
+            const spike = new THREE.Mesh(
+              new THREE.ConeGeometry(0.22, 1.8, 6),
+              new THREE.MeshStandardMaterial({ color: col, roughness: 0.45, metalness: moveSlug === "power-gem" ? 0.65 : 0.15 })
+            );
+            spike.position.set(toPos.x + Math.cos(ang) * 0.9, 0.65, toPos.z + Math.sin(ang) * 0.9);
+            spike.rotation.set((Math.random() - 0.5) * 0.3, ang, (Math.random() - 0.5) * 0.3);
+            addItem({ type: "spike", mesh: spike, life: 0, maxLife: 0.68 });
+          }
+          schedule(200, () => {
+            spawnSparks(end, col, 20, 4.8, 8, 0.075, 0.48);
+            shake(0.36, 0.4);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: ICICLE CRASH / ICE SPINNER / ICE FANG / FREEZE-DRY ──
+      case "icicle-crash":
+      case "ice-spinner":
+      case "ice-fang":
+      case "freeze-dry": {
+        const load = 340;
+        spawnLoadCharge(start, fromPos, 0x67e8f9, "orb", load);
+        schedule(load, () => {
+          for (let i = 0; i < 6; i++) {
+            const sky = new THREE.Vector3(toPos.x + (Math.random() - 0.5) * 1.4, 6.5 + i * 0.45, toPos.z + (Math.random() - 0.5) * 1.4);
+            const icicle = new THREE.Mesh(
+              new THREE.ConeGeometry(0.18, 1.2, 6),
+              new THREE.MeshStandardMaterial({ color: 0xa5f3fc, emissive: 0x22d3ee, emissiveIntensity: 0.55, transparent: true, opacity: 0.9 })
+            );
+            icicle.rotation.x = Math.PI;
+            icicle.position.copy(sky);
+            addItem({ type: "spinTravel", mesh: icicle, start: sky, end: end.clone(), delay: i * 0.07, life: 0, maxLife: 0.28, spinY: 6 });
+          }
+          schedule(440, () => {
+            spawnRing(end, 0x67e8f9, 0.24, 0.52, 0.4, false, 3.6);
+            spawnSparks(end, 0xe0f2fe, 20, 4.5, 5, 0.07, 0.46);
+            shake(0.28, 0.34);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: DAZZLING GLEAM / BOOMBURST / ALLURING VOICE ──
+      case "dazzling-gleam":
+      case "boomburst":
+      case "alluring-voice": {
+        const col = moveSlug === "boomburst" ? 0xf8fafc : 0xf9a8d4;
+        const load = 360;
+        spawnLoadCharge(start, fromPos, col, "orb", load);
+        schedule(load, () => {
+          for (let i = 0; i < 4; i++) {
+            spawnRing(end, col, 0.2 + i * 0.12, 0.45 + i * 0.12, 0.48, false, 4.4, i * 0.08);
+          }
+          spawnFlash(end, 0xffffff, 0.72, 0.36);
+          shake(moveSlug === "boomburst" ? 0.38 : 0.24, 0.38);
+          schedule(240, () => { if (onHit) onHit(); });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: GIGA DRAIN / POWER WHIP / WOOD HAMMER ──
+      case "giga-drain":
+      case "power-whip":
+      case "wood-hammer": {
+        const load = 340;
+        spawnLoadCharge(start, fromPos, 0x4ade80, "spiral", load);
+        schedule(load, () => {
+          if (moveSlug === "giga-drain") {
+            // Pull green energy orbs from defender back to attacker!
+            for (let i = 0; i < 12; i++) {
+              spawnSpritePuff(end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, 0)), start, 0x4ade80, 0.28, 0.12, 0.42, i * 0.035);
+            }
+          } else {
+            spawnBladeSlash(end, 0x22c55e, 0.4, 1.4, 0.36);
+            spawnBladeSlash(end, 0xbef264, -0.4, 1.35, 0.34, 0.08);
+          }
+          schedule(260, () => {
+            spawnSparks(end, 0x4ade80, 18, 4.2, 4, 0.07, 0.44);
+            shake(0.26, 0.32);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: EXTREME SPEED / U-TURN / VOLT SWITCH / FLIP TURN / ACROBATICS / DRILL RUN / COLLISION COURSE ──
+      case "extreme-speed":
+      case "u-turn":
+      case "volt-switch":
+      case "flip-turn":
+      case "acrobatics":
+      case "drill-run":
+      case "collision-course": {
+        const col = moveSlug === "volt-switch" ? 0xfacc15 : moveSlug === "flip-turn" ? 0x38bdf8 : moveSlug === "collision-course" ? 0xf97316 : moveSlug === "u-turn" ? 0x84cc16 : 0xffffff;
+        const load = 200;
+        spawnLoadCharge(start, fromPos, col, "quick", load);
+        schedule(load, () => {
+          spawnRing(start.clone().lerp(end, 0.35), col, 0.25, 0.45, 0.26, false, 3.5);
+          for (let i = 0; i < 10; i++) {
+            spawnSpritePuff(start, end, i % 2 === 0 ? 0xffffff : col, 0.24, 0.72, 0.18, i * 0.012);
+          }
+          schedule(160, () => {
+            spawnFlash(end, col, 0.62, 0.26);
+            spawnBladeSlash(end, 0xffffff, 0.15, 1.4, 0.28);
+            shake(0.3, 0.3);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
+      // ── SHOWDOWN CHOREOGRAPHY: CRUNCH / BITE / SHADOW CLAW / KNOCK OFF / WICKED BLOW / DARKEST LARIAT ──
+      case "crunch":
+      case "bite":
+      case "shadow-claw":
+      case "knock-off":
+      case "wicked-blow":
+      case "darkest-lariat":
+      case "gunk-shot":
+      case "poison-jab":
+      case "dire-claw": {
+        const isPoison = /gunk|poison|dire/.test(moveSlug);
+        const col = isPoison ? 0xa855f7 : moveSlug === "shadow-claw" ? 0x7c3aed : 0x64748b;
+        const load = 240;
+        spawnLoadCharge(start, fromPos, col, "blades", load);
+        schedule(load, () => {
+          if (moveSlug === "crunch" || moveSlug === "bite") {
+            spawnBladeSlash(end.clone().add(new THREE.Vector3(0, 0.35, 0)), 0xffffff, Math.PI, 1.1, 0.28);
+            spawnBladeSlash(end.clone().add(new THREE.Vector3(0, -0.35, 0)), 0xffffff, 0, 1.1, 0.28);
+          } else if (isPoison) {
+            for (let i = 0; i < 10; i++) {
+              spawnSpritePuff(start, end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.5, 0)), 0xa855f7, 0.3, 0.95, 0.34, i * 0.02, false);
+            }
+          } else {
+            spawnBladeSlash(end, col, 0.35, 1.35, 0.34);
+          }
+          schedule(200, () => {
+            spawnSparks(end, col, 18, 4.8, 5, 0.075, 0.44);
+            shake(0.28, 0.3);
+            if (onHit) onHit();
+          });
+        });
+        break;
+      }
+
       // ── TYPE & CLASS-AWARE FALLBACK (still has Load -> Fire -> Impact!) ──
       default: {
         const isPhys = meta.damageClass === "physical";
