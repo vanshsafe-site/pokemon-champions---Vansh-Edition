@@ -3,7 +3,51 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Pokémon Champions — 1v1 3D Battle</title>
+  <title>Pokémon Champions 3D — Free 1v1 Battle Simulator | Vansh Edition</title>
+  <meta name="description" content="Play Pokémon Champions 3D (Vansh Edition) free in your browser. Battle in a 360° starry 3D stadium with real animated 3D Pokémon models, Pokéball throw & recall animations, signature moves, STAB & type effectiveness, and 1-in-10 shiny encounters." />
+  <meta name="keywords" content="Pokemon Champions 3D, Pokemon 3D battle simulator, Pokemon 1v1 online, Three.js Pokemon game, Pokemon Showdown 3D, Greninja, Charizard, Pikachu, Dragonite, Scizor, Infernape, Vansh Edition" />
+  <meta name="author" content="Vansh" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#040712" />
+  <meta name="google-site-verification" content="googlea15bb2e786869302" />
+  <link rel="canonical" href="https://vanshsafe-site.github.io/pokemon-champions---Vansh-Edition/" />
+
+  <!-- Open Graph / Social Sharing -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Pokémon Champions 3D — Vansh Edition" />
+  <meta property="og:title" content="Pokémon Champions 3D — Free 1v1 Browser Battle Simulator" />
+  <meta property="og:description" content="Choose from animated 3D Pokémon (Greninja, Charizard, Pikachu, Dragonite, Scizor, Infernape) and duel in a 360° starry stadium with cinematic camera cuts, Pokéball throws, and authentic Gen 6+ damage mechanics." />
+  <meta property="og:url" content="https://vanshsafe-site.github.io/pokemon-champions---Vansh-Edition/" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Pokémon Champions 3D — Vansh Edition" />
+  <meta name="twitter:description" content="Play a free 1v1 3D Pokémon battle simulator right in your browser with real animated models, signature moves, shiny odds, and stadium lighting." />
+
+  <!-- Structured Data (JSON-LD) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    "name": "Pokémon Champions 3D — Vansh Edition",
+    "url": "https://vanshsafe-site.github.io/pokemon-champions---Vansh-Edition/",
+    "description": "A browser-based 1v1 3D Pokémon battle simulator built with Three.js, Pokémon 3D API animated models, and PokéAPI signature moves.",
+    "genre": ["Strategy", "Turn-Based RPG", "Fighting"],
+    "gamePlatform": ["Web Browser", "Desktop", "Mobile"],
+    "playMode": "SinglePlayer",
+    "applicationCategory": "Game",
+    "author": {
+      "@type": "Person",
+      "name": "Vansh"
+    },
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Asap+Condensed:ital,wght@0,600;0,700;1,700&family=Inter:wght@500;700;800&display=swap" rel="stylesheet" />
@@ -23,15 +67,24 @@
     </div>
 
     <!-- Home Page / Pokémon Selection Screen -->
-    <section id="home-screen" class="home-screen">
+    <main id="home-screen" class="home-screen" aria-label="Pokémon Champions 3D Home">
       <div class="home-inner">
-        <div class="home-badge">POKÉMON CHAMPIONS • 1v1</div>
+        <div class="home-badge">POKÉMON CHAMPIONS 3D • VANSH EDITION</div>
         <h1 class="home-title">Choose Your Fighter</h1>
-        <p class="home-sub">Verified animated 3D Pokémon • Handpicked signature moves • 1/10 Shiny chance</p>
+        <p class="home-sub">Free 1v1 browser battle simulator with real animated 3D Pokémon, cinematic stadium camera cuts, Pokéball throw &amp; recall animations, and authentic Gen 6+ damage mechanics.</p>
+        <div class="home-features" aria-label="Game Features">
+          <span class="feat-pill">360° Starry 3D Stadium</span>
+          <span class="feat-pill">Handpicked Signature Moves</span>
+          <span class="feat-pill">1/10 Shiny Chance</span>
+          <span class="feat-pill">Custom Battle BGM &amp; SFX</span>
+        </div>
         <div id="home-grid" class="home-grid"></div>
         <button id="btn-start-battle" class="start-btn">START 1v1 BATTLE</button>
+        <footer class="home-footer">
+          Powered by Three.js, PokéAPI &amp; Pokémon 3D API • Fan-made non-commercial project
+        </footer>
       </div>
-    </section>
+    </main>
 
     <!-- Victory / Defeat Modal (strict 1v1 stop) -->
     <div id="result-modal" class="result-modal hidden">

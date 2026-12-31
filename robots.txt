@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://vanshsafe-site.github.io/pokemon-champions---Vansh-Edition/sitemap.xml

@@ -87,7 +87,32 @@ html, body, #app {
 .home-sub {
   font-size: 13px;
   color: #cbd5e1;
-  margin-bottom: 6px;
+  max-width: 580px;
+  line-height: 1.45;
+  margin-bottom: 2px;
+}
+
+.home-features {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.feat-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: #e2e8f0;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.home-footer {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-top: 2px;
 }
 
 .home-grid {
@@ -444,10 +469,12 @@ html, body, #app {
   .vs-emblem { font-size: 32px; }
 
   /* Home Screen fits cleanly in ~390px height */
-  .home-inner { gap: 6px; width: min(640px, 90vw); }
+  .home-inner { gap: 5px; width: min(640px, 90vw); }
   .home-badge { font-size: 11px; padding: 3px 12px; }
-  .home-title { font-size: 28px; }
-  .home-sub { font-size: 11px; margin-bottom: 2px; }
+  .home-title { font-size: 26px; }
+  .home-sub { font-size: 10px; margin-bottom: 0; line-height: 1.25; }
+  .home-features { display: none; }
+  .home-footer { display: none; }
   .home-grid { gap: 8px; margin: 2px 0 6px; }
   .fighter-card { padding: 6px 8px; gap: 2px; border-radius: 10px; }
   .fighter-card img { width: 40px; height: 40px; }
