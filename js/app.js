@@ -3,7 +3,7 @@ import { GLTFLoader } from "../lib/three/GLTFLoader.js";
 import { DRACOLoader } from "../lib/three/DRACOLoader.js";
 import { resolvePokemon3DModel } from "./pokemon3d-api.js";
 import { fetchPokemonData, calculateDamage, getEffectiveness, effectivenessLabel, TYPE_COLORS } from "./pokeapi.js";
-import { startMusic, toggleMusic, playMoveSfx, playDamageSfx, playFaintSfx, playPokeballSfx } from "./audio.js";
+import { startMusic, toggleMusic, playMoveSfx, playDamageSfx, playFaintSfx, playPokeballSfx, playPokemonCry } from "./audio.js";
 import { createMoveVfxSystem } from "./move-vfx.js";
 
 // Verified animated 3D roster (populated from js/animated-roster.json scan of all 1,206 GLBs)
@@ -684,6 +684,11 @@ async function loadSlot(side, name, isShiny, existingData = null) {
   throwPokeball(side, slot, () => {
     if (slot.token !== token) return;
     spawnImpactBurst(slot.pos, side === "player" ? 0x38bdf8 : 0xfacc15);
+    const fallbackCry = entry && entry.id
+      ? `https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/${entry.id}.ogg`
+      : null;
+    const cryUrl = slot.data?.cry || fallbackCry;
+    if (cryUrl) playPokemonCry(cryUrl, 0.62, 1.0);
     slot.spawnProgress = 0;
   });
 }
@@ -1128,6 +1133,11 @@ function performAttack(attackerSide, move, onDone) {
 
     if (defender.hp === 0) {
       playFaintSfx();
+      const defEntry = getRosterEntry(defender.name);
+      const faintCry = defender.cry || (defEntry?.id
+        ? `https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/${defEntry.id}.ogg`
+        : null);
+      if (faintCry) playPokemonCry(faintCry, 0.58, 0.72);
       showToast(`${defender.name} fainted!`);
       const defTeam = defenderSide === "player" ? playerBattleTeam : foeBattleTeam;
       const defIdx = defenderSide === "player" ? playerActiveIdx : foeActiveIdx;
@@ -1323,9 +1333,9 @@ function start6v6Battle(pNames, fNames) {
   const pLead = playerBattleTeam[0];
   const fLead = foeBattleTeam[0];
 
-  // Throw out lead Pokémon staggered
+  // Throw out lead Pokémon staggered so both cries & Pokéballs play cleanly
   loadSlot("player", pLead.name, pLead.shiny);
-  setTimeout(() => loadSlot("foe", fLead.name, fLead.shiny), 450);
+  setTimeout(() => loadSlot("foe", fLead.name, fLead.shiny), 950);
 
   // Prefetch the rest of both benches in background so switches feel instant
   setTimeout(() => { prefetchTeam(playerBattleTeam.slice(1)); prefetchTeam(foeBattleTeam.slice(1)); }, 1200);

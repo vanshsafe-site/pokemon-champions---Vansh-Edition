@@ -145,3 +145,29 @@ export function playPokeballSfx() {
   playTone(780, 0.11, "triangle", 0.12, 0.18);
   playTone(1040, 0.16, "sine", 0.09, 0.26);
 }
+
+const cryCache = new Map();
+export function playPokemonCry(cryUrl, volume = 0.6, playbackRate = 1.0) {
+  if (!cryUrl) return;
+  try {
+    let audio = cryCache.get(cryUrl);
+    if (!audio) {
+      audio = new Audio(cryUrl);
+      audio.crossOrigin = "anonymous";
+      audio.preload = "auto";
+      cryCache.set(cryUrl, audio);
+    }
+    const clone = audio.cloneNode();
+    clone.volume = Math.max(0, Math.min(1, volume));
+    clone.playbackRate = playbackRate;
+    clone.preservesPitch = false;
+    clone.play().catch(() => {
+      // Fallback to direct fresh Audio instance if cloning blocked
+      const direct = new Audio(cryUrl);
+      direct.volume = Math.max(0, Math.min(1, volume));
+      direct.playbackRate = playbackRate;
+      direct.preservesPitch = false;
+      direct.play().catch(() => {});
+    });
+  } catch (_) {}
+}

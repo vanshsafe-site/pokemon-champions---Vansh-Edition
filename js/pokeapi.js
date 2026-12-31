@@ -229,6 +229,7 @@ export async function fetchPokemonData(nameOrId) {
     slug: d.name,
     types: d.types.map((t) => t.type.name),
     icon: d.sprites?.front_default || "",
+    cry: d.cries?.latest || d.cries?.legacy || null,
     maxHp,
     hp: maxHp,
     atk: calcStat(stats.attack || 80),

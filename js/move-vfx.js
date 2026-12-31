@@ -54,7 +54,7 @@ export function createMoveVfxSystem(scene, camera, onShake) {
 
   function spawnFlash(pos, colorHex, size = 0.5, life = 0.26, scaleEnd = 3.0) {
     const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(size, 16, 16),
+      new THREE.SphereGeometry(size, 32, 24),
       new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     mesh.position.copy(pos);
@@ -63,7 +63,7 @@ export function createMoveVfxSystem(scene, camera, onShake) {
 
   function spawnRing(pos, colorHex, inner = 0.25, outer = 0.45, life = 0.36, flatGround = false, scaleEnd = 3.2, delay = 0) {
     const mesh = new THREE.Mesh(
-      new THREE.RingGeometry(inner, outer, 36),
+      new THREE.RingGeometry(inner, outer, 64),
       new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     mesh.position.copy(pos);
@@ -75,7 +75,7 @@ export function createMoveVfxSystem(scene, camera, onShake) {
   function spawnSparks(pos, colorHex, count = 14, speed = 4.2, gravity = 6.5, size = 0.08, life = 0.45) {
     for (let i = 0; i < count; i++) {
       const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(size, 8, 8),
+        new THREE.SphereGeometry(size, 16, 12),
         new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? 0xffffff : colorHex, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false })
       );
       mesh.position.copy(pos);
@@ -117,14 +117,14 @@ export function createMoveVfxSystem(scene, camera, onShake) {
     }
     const curve = new THREE.CatmullRomCurve3(pts);
     const tube = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, segments * 2, 0.05, 6, false),
+      new THREE.TubeGeometry(curve, segments * 4, 0.052, 14, false),
       new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     addItem({ type: "fade", mesh: tube, life: 0, maxLife: life });
   }
 
   function spawnBladeSlash(center, colorHex, rotZ = 0, radius = 1.25, life = 0.34, delay = 0) {
-    const geo = new THREE.TorusGeometry(radius, 0.085, 8, 28, Math.PI * 0.85);
+    const geo = new THREE.TorusGeometry(radius, 0.085, 20, 64, Math.PI * 0.85);
     const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.copy(center);
@@ -329,12 +329,12 @@ export function createMoveVfxSystem(scene, camera, onShake) {
         const load = 820;
         spawnLoadCharge(start.clone().add(new THREE.Vector3(0, 1.0, 0)), fromPos, 0xfef08a, "beam", load);
         schedule(load, () => {
-          const beamGeo = new THREE.CylinderGeometry(0.32, 0.32, dist, 20);
+          const beamGeo = new THREE.CylinderGeometry(0.32, 0.32, dist, 40, 2);
           beamGeo.rotateX(Math.PI / 2);
           const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: 0xa3e635, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
           beam.position.copy(start).lerp(end, 0.5);
           beam.lookAt(end);
-          const coreGeo = new THREE.CylinderGeometry(0.14, 0.14, dist, 16);
+          const coreGeo = new THREE.CylinderGeometry(0.14, 0.14, dist, 32, 2);
           coreGeo.rotateX(Math.PI / 2);
           const core = new THREE.Mesh(coreGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }));
           core.position.copy(start).lerp(end, 0.5);
@@ -355,12 +355,12 @@ export function createMoveVfxSystem(scene, camera, onShake) {
         spawnLoadCharge(start, fromPos, 0x0ea5e9, "spiral", load);
         schedule(load, () => {
           WATER_TEX.needsUpdate = true;
-          const outerGeo = new THREE.CylinderGeometry(0.34, 0.22, dist, 20, 1, true);
+          const outerGeo = new THREE.CylinderGeometry(0.34, 0.22, dist, 40, 2, true);
           outerGeo.rotateX(Math.PI / 2);
           const outer = new THREE.Mesh(outerGeo, new THREE.MeshBasicMaterial({ map: WATER_TEX, color: 0x38bdf8, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
           outer.position.copy(start).lerp(end, 0.5);
           outer.lookAt(end);
-          const innerGeo = new THREE.CylinderGeometry(0.16, 0.1, dist, 16, 1, true);
+          const innerGeo = new THREE.CylinderGeometry(0.16, 0.1, dist, 32, 2, true);
           innerGeo.rotateX(Math.PI / 2);
           const inner = new THREE.Mesh(innerGeo, new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
           inner.position.copy(start).lerp(end, 0.5);
@@ -398,11 +398,11 @@ export function createMoveVfxSystem(scene, camera, onShake) {
           const curve = new THREE.CatmullRomCurve3(beamPts);
           const radius = isCanon ? 0.26 : 0.12;
           const beam = new THREE.Mesh(
-            new THREE.TubeGeometry(curve, 24, radius, 12, false),
+            new THREE.TubeGeometry(curve, 56, radius, 20, false),
             new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
           );
           const core = new THREE.Mesh(
-            new THREE.TubeGeometry(curve, 24, radius * 0.42, 8, false),
+            new THREE.TubeGeometry(curve, 56, radius * 0.42, 16, false),
             new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false })
           );
           addItem({ type: "fade", mesh: beam, life: 0, maxLife: 0.58 });
@@ -476,11 +476,11 @@ export function createMoveVfxSystem(scene, camera, onShake) {
         schedule(cfg.load, () => {
           const grp = new THREE.Group();
           grp.add(
-            new THREE.Mesh(new THREE.SphereGeometry(cfg.size, 18, 18), new THREE.MeshBasicMaterial({ color: cfg.outer, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending })),
-            new THREE.Mesh(new THREE.SphereGeometry(cfg.size * 0.55, 14, 14), new THREE.MeshBasicMaterial({ color: cfg.inner, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending }))
+            new THREE.Mesh(new THREE.SphereGeometry(cfg.size, 32, 24), new THREE.MeshBasicMaterial({ color: cfg.outer, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending })),
+            new THREE.Mesh(new THREE.SphereGeometry(cfg.size * 0.55, 24, 18), new THREE.MeshBasicMaterial({ color: cfg.inner, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending }))
           );
           if (moveSlug === "aura-sphere" || moveSlug === "shadow-ball") {
-            const halo = new THREE.Mesh(new THREE.TorusGeometry(cfg.size * 1.25, 0.04, 8, 28), new THREE.MeshBasicMaterial({ color: cfg.inner, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending }));
+            const halo = new THREE.Mesh(new THREE.TorusGeometry(cfg.size * 1.25, 0.04, 18, 56), new THREE.MeshBasicMaterial({ color: cfg.inner, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending }));
             grp.add(halo);
           }
           grp.position.copy(start);
@@ -614,9 +614,9 @@ export function createMoveVfxSystem(scene, camera, onShake) {
             ptsA.push(base.clone().addScaledVector(side, Math.cos(ang) * amp).addScaledVector(up, Math.sin(ang) * amp));
             ptsB.push(base.clone().addScaledVector(side, -Math.cos(ang) * amp).addScaledVector(up, -Math.sin(ang) * amp));
           }
-          addItem({ type: "fade", mesh: new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ptsA), 36, 0.09, 8, false), new THREE.MeshBasicMaterial({ color: 0x818cf8, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })), life: 0, maxLife: 0.62 });
-          addItem({ type: "fade", mesh: new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ptsB), 36, 0.09, 8, false), new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })), life: 0, maxLife: 0.62 });
-          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 16), new THREE.MeshBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending }));
+          addItem({ type: "fade", mesh: new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ptsA), 72, 0.095, 16, false), new THREE.MeshBasicMaterial({ color: 0x818cf8, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })), life: 0, maxLife: 0.62 });
+          addItem({ type: "fade", mesh: new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ptsB), 72, 0.095, 16, false), new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })), life: 0, maxLife: 0.62 });
+          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 24), new THREE.MeshBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending }));
           orb.position.copy(start);
           addItem({ type: "spinTravel", mesh: orb, start: start.clone(), end: end.clone(), delay: 0, life: 0, maxLife: 0.38, spinY: 14 });
           schedule(360, () => {
@@ -664,8 +664,8 @@ export function createMoveVfxSystem(scene, camera, onShake) {
             const ang = (i / 18) * Math.PI * 2 + Math.random() * 0.2;
             const r = 0.6 + Math.random() * 1.45;
             const rock = new THREE.Mesh(
-              new THREE.DodecahedronGeometry(0.18 + Math.random() * 0.22, 0),
-              new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0x78350f : 0xa16207, roughness: 0.9, metalness: 0.05 })
+              new THREE.DodecahedronGeometry(0.18 + Math.random() * 0.22, 1),
+              new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0x78350f : 0xa16207, roughness: 0.85, metalness: 0.08 })
             );
             rock.position.set(toPos.x + Math.cos(ang) * r, 0.05, toPos.z + Math.sin(ang) * r);
             addItem({ type: "rock", mesh: rock, vel: new THREE.Vector3(Math.cos(ang) * 1.1, 3.8 + Math.random() * 2.6, Math.sin(ang) * 1.1), gravity: 11.5, life: 0, maxLife: 0.82 });
