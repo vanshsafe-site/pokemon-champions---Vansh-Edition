@@ -590,6 +590,29 @@ function recallPokemonToBall(side, onComplete) {
   }, 380);
 }
 
+function loadGlbWithRetry(url, retries = 2) {
+  if (!url) return Promise.reject(new Error("Empty GLB URL"));
+  return new Promise((resolve, reject) => {
+    let attempt = 0;
+    const tryLoad = () => {
+      attempt++;
+      gltfLoader.load(
+        url,
+        (gltf) => resolve(gltf),
+        undefined,
+        (err) => {
+          if (attempt <= retries) {
+            setTimeout(tryLoad, 450 * attempt);
+          } else {
+            reject(err || new Error(`Failed to load ${url}`));
+          }
+        }
+      );
+    };
+    tryLoad();
+  });
+}
+
 async function loadSlot(side, name, isShiny, existingData = null) {
   const slot = slots[side];
   const token = ++slot.token;
@@ -621,19 +644,37 @@ async function loadSlot(side, name, isShiny, existingData = null) {
     slot.typeAura = null;
   }
 
-  // Use direct verified GLB URL from animated-roster.json for instant loading (no API cold start)
-  const url = entry
-    ? (isShiny && entry.shinyModel ? entry.shinyModel : entry.model)
-    : await resolvePokemon3DModel(name, isShiny);
-  if (!url || slot.token !== token) return;
+  // Build ordered URL candidates: try shiny first (if rolled), then ALWAYS fall back to regular model!
+  const regularUrl = entry ? entry.model : await resolvePokemon3DModel(name, false);
+  const shinyUrl = isShiny ? (entry?.shinyModel || await resolvePokemon3DModel(name, true)) : null;
+  const candidates = [];
+  if (shinyUrl && shinyUrl !== regularUrl) candidates.push({ url: shinyUrl, isShiny: true });
+  if (regularUrl) candidates.push({ url: regularUrl, isShiny: false });
 
-  let gltf;
-  try {
-    gltf = await new Promise((res, rej) => gltfLoader.load(url, res, undefined, rej));
-  } catch (_) {
-    return;
+  let gltf = null;
+  let usedShiny = false;
+  for (const cand of candidates) {
+    if (slot.token !== token) return;
+    try {
+      const loaded = await loadGlbWithRetry(cand.url, 2);
+      if (slot.token !== token) return;
+      // If a shiny model is static (0 anims) and we still have a regular model to try, prefer the animated regular one
+      if ((!loaded.animations || !loaded.animations.length) && cand.isShiny && candidates.length > 1) {
+        continue;
+      }
+      gltf = loaded;
+      usedShiny = cand.isShiny;
+      break;
+    } catch (_) {
+      // Try next candidate (e.g. shiny failed/404 -> fall back to regular)
+    }
   }
-  if (slot.token !== token || !gltf.animations || !gltf.animations.length) return;
+
+  if (!gltf || slot.token !== token) return;
+  if (slot.shiny !== usedShiny) {
+    slot.shiny = usedShiny;
+    updateHud();
+  }
 
   const model = gltf.scene;
   const baseCfg = POKEMON_CONFIG[name.toLowerCase()];
@@ -645,13 +686,16 @@ async function loadSlot(side, name, isShiny, existingData = null) {
   };
   tuneModelMaterials(model, cfg.sat);
 
-  const mixer = new THREE.AnimationMixer(model);
-  // Prefer an idle/wait/stand clip when a model has multiple animations (e.g. Mewtwo, Dragonite, Feraligatr)
-  const idleClip =
-    gltf.animations.find((a) => /idle|wait|stand|breath|stay|ba_wait|0000/i.test(a.name || "")) ||
-    gltf.animations[0];
-  mixer.clipAction(idleClip).play();
-  mixer.update(0.05);
+  let mixer = null;
+  if (gltf.animations && gltf.animations.length) {
+    mixer = new THREE.AnimationMixer(model);
+    // Prefer an idle/wait/stand clip when a model has multiple animations (e.g. Mewtwo, Dragonite, Feraligatr)
+    const idleClip =
+      gltf.animations.find((a) => /idle|wait|stand|breath|stay|ba_wait|0000/i.test(a.name || "")) ||
+      gltf.animations[0];
+    mixer.clipAction(idleClip).play();
+    mixer.update(0.05);
+  }
 
   const raw = computeGroundedBounds(model);
   const maxDim = Math.max(raw.size.x, raw.size.y, raw.size.z) || 1;
