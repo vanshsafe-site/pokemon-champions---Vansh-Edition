@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pokémon Champions — 1v1 3D Battle</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Asap+Condensed:ital,wght@0,600;0,700;1,700&family=Inter:wght@500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="arena-3d"></div>
+
+    <!-- Home Page / Pokémon Selection Screen -->
+    <section id="home-screen" class="home-screen">
+      <div class="home-inner">
+        <div class="home-badge">POKÉMON CHAMPIONS • 1v1</div>
+        <h1 class="home-title">Choose Your Fighter</h1>
+        <p class="home-sub">Verified animated 3D Pokémon • Handpicked signature moves • 1/10 Shiny chance</p>
+        <div id="home-grid" class="home-grid"></div>
+        <button id="btn-start-battle" class="start-btn">START 1v1 BATTLE</button>
+      </div>
+    </section>
+
+    <!-- Victory / Defeat Modal (strict 1v1 stop) -->
+    <div id="result-modal" class="result-modal hidden">
+      <div class="result-card">
+        <div id="result-title" class="result-title">VICTORY!</div>
+        <div id="result-sub" class="result-sub">You won the 1v1 battle.</div>
+        <div class="result-actions">
+          <button id="btn-retry" class="start-btn small">Retry</button>
+          <button id="btn-back-home" class="icon-pill lg">Home</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top-Left Utility Controls -->
+    <div class="top-left-controls">
+      <button id="btn-music" class="icon-pill" title="Toggle Battle Music">Music: OFF</button>
+      <button id="btn-home" class="icon-pill" title="Return to Pokémon Select">Home</button>
+      <button id="btn-showdown" class="icon-pill" title="Open Pokémon Showdown">Showdown</button>
+    </div>
+
+    <!-- Opponent Card (Top-Right) -->
+    <div class="champ-card foe-card">
+      <div class="card-row">
+        <img id="foe-icon" class="poke-mini" src="" alt="" />
+        <div class="poke-name-display" id="foe-name">---</div>
+        <span id="foe-shiny-badge" class="shiny-badge hidden">✨ SHINY</span>
+      </div>
+      <div class="hp-bar-wrap">
+        <div id="foe-hp" class="hp-bar-fill" style="width: 100%"></div>
+      </div>
+      <div class="card-foot">
+        <span id="foe-pct" class="hp-pct">100%</span>
+        <span id="foe-types" class="type-pills"></span>
+      </div>
+    </div>
+
+    <!-- Player Card (Bottom-Left) -->
+    <div class="champ-card player-card">
+      <div class="card-row">
+        <img id="player-icon" class="poke-mini" src="" alt="" />
+        <div class="poke-name-display" id="player-name">---</div>
+        <span id="player-shiny-badge" class="shiny-badge hidden">✨ SHINY</span>
+      </div>
+      <div class="hp-bar-wrap">
+        <div id="player-hp" class="hp-bar-fill" style="width: 100%"></div>
+      </div>
+      <div class="card-foot">
+        <span id="player-hp-num" class="hp-num-big">---</span>
+        <span id="player-types" class="type-pills"></span>
+      </div>
+    </div>
+
+    <!-- Vertical 4-Move Stack (Bottom-Right) -->
+    <div id="move-stack" class="move-stack"></div>
+
+    <!-- Battle Log Toast -->
+    <div id="battle-toast" class="battle-toast hidden"></div>
+
+    <!-- Cinematic VS Slash Overlay -->
+    <div id="vs-slash" class="vs-slash hidden">
+      <div class="vs-band">
+        <span id="vs-left">GRENINJA</span>
+        <span class="vs-emblem">VS</span>
+        <span id="vs-right">CHARIZARD</span>
+      </div>
+    </div>
+
+    <!-- Docked Pokémon Showdown Iframe Drawer -->
+    <aside id="showdown-drawer" class="showdown-drawer hidden">
+      <div class="drawer-header">
+        <span>Pokémon Showdown</span>
+        <button id="btn-close-showdown" class="icon-pill">Close</button>
+      </div>
+      <iframe id="showdown-frame" src="https://play.pokemonshowdown.com/" allow="clipboard-read; clipboard-write"></iframe>
+    </aside>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
