@@ -105,6 +105,7 @@ camera.lookAt(currentCamLook);
 
 let introActive = false;
 let introTimer = 0;
+let introTimers = [];
 const INTRO_DURATION = 4.6;
 let lockCountdown = 0;
 let lockInterval = null;
@@ -1222,11 +1223,18 @@ let battleOver = false;
 let busy = false;
 let menuLocked = false;
 
-function lockMenuForSeconds(seconds, labelPrefix) {
+function clearIntroTimers() {
+  introTimers.forEach((id) => clearTimeout(id));
+  introTimers = [];
+}
+
+function lockMenuForSeconds(seconds, labelPrefix, useBreakCam = true) {
   clearInterval(lockInterval);
   menuLocked = true;
-  breakCamActive = true;
-  breakCamIndex = (breakCamIndex + 1) % BREAK_CAMERA_SHOTS.length;
+  breakCamActive = useBreakCam;
+  if (useBreakCam) {
+    breakCamIndex = (breakCamIndex + 1) % BREAK_CAMERA_SHOTS.length;
+  }
   lockCountdown = seconds;
   updateHud();
   showToast(`${labelPrefix} ${lockCountdown}s`);
@@ -1246,7 +1254,9 @@ function lockMenuForSeconds(seconds, labelPrefix) {
       showToast("Your turn! Choose a move.");
     } else {
       // Switch to a second angle halfway through the 4s break
-      if (lockCountdown === 2) breakCamIndex = (breakCamIndex + 1) % BREAK_CAMERA_SHOTS.length;
+      if (useBreakCam && lockCountdown === 2) {
+        breakCamIndex = (breakCamIndex + 1) % BREAK_CAMERA_SHOTS.length;
+      }
       showToast(`${labelPrefix} ${lockCountdown}s`);
     }
   }, 1000);
@@ -1851,10 +1861,15 @@ function prefetchTeam(team) {
 
 function start6v6Battle(pNames, fNames) {
   clearInterval(lockInterval);
+  clearIntroTimers();
   battleOver = false;
   busy = true;
   menuLocked = true;
   forcedSwitchActive = false;
+  breakCamActive = false;
+  breakCamIndex = -1;
+  moveCamShot = null;
+  moveCamSeq++;
   matchStats = { turns: 0, kos: 0, crits: 0, superHits: 0, totalDamage: 0, switches: 0 };
   document.getElementById("switch-modal").classList.add("hidden");
   document.getElementById("result-modal").classList.add("hidden");
@@ -1878,10 +1893,10 @@ function start6v6Battle(pNames, fNames) {
 
   // Throw out lead Pokémon staggered so both cries & Pokéballs play cleanly
   loadSlot("player", pLead.name, pLead.shiny);
-  setTimeout(() => loadSlot("foe", fLead.name, fLead.shiny), 950);
+  introTimers.push(setTimeout(() => loadSlot("foe", fLead.name, fLead.shiny), 950));
 
   // Prefetch the rest of both benches in background so switches feel instant
-  setTimeout(() => { prefetchTeam(playerBattleTeam.slice(1)); prefetchTeam(foeBattleTeam.slice(1)); }, 1200);
+  introTimers.push(setTimeout(() => { prefetchTeam(playerBattleTeam.slice(1)); prefetchTeam(foeBattleTeam.slice(1)); }, 1200));
 
   // Start cinematic orbit + VS slash
   introActive = true;
@@ -1891,22 +1906,25 @@ function start6v6Battle(pNames, fNames) {
   document.getElementById("vs-right").textContent = fLead.name;
   slash.classList.add("hidden");
 
-  setTimeout(() => {
+  introTimers.push(setTimeout(() => {
     if (!battleOver) slash.classList.remove("hidden");
-  }, 1400);
+  }, 1400));
 
-  setTimeout(() => {
+  introTimers.push(setTimeout(() => {
     slash.classList.add("hidden");
-  }, 3400);
+  }, 3400));
 
-  setTimeout(() => {
+  introTimers.push(setTimeout(() => {
     introActive = false;
+    breakCamActive = false;
+    moveCamShot = null;
     camera.position.copy(FIXED_CAM_POS);
     currentCamLook.copy(FIXED_CAM_LOOK);
     camera.lookAt(currentCamLook);
     busy = false;
-    if (!battleOver) lockMenuForSeconds(4, "Get ready...");
-  }, INTRO_DURATION * 1000);
+    // Open on the normal wide battle angle (both Pokémon visible), not the opponent close-up!
+    if (!battleOver) lockMenuForSeconds(4, "Get ready...", false);
+  }, INTRO_DURATION * 1000));
 }
 
 let lastFoeNames = [];
@@ -1965,8 +1983,12 @@ document.getElementById("btn-retry").addEventListener("click", (e) => {
 });
 
 const goHome = () => {
+  clearInterval(lockInterval);
+  clearIntroTimers();
   battleOver = false;
   busy = false;
+  introActive = false;
+  breakCamActive = false;
   forcedSwitchActive = false;
   moveCamShot = null;
   moveCamSeq++;
