@@ -4,6 +4,7 @@ import { DRACOLoader } from "../lib/three/DRACOLoader.js";
 import { resolvePokemon3DModel } from "./pokemon3d-api.js";
 import { fetchPokemonData, calculateDamage, getEffectiveness, effectivenessLabel, TYPE_COLORS } from "./pokeapi.js";
 import { startMusic, toggleMusic, playMoveSfx, playDamageSfx, playFaintSfx, playPokeballSfx } from "./audio.js";
+import { createMoveVfxSystem } from "./move-vfx.js";
 
 // Handpicked verified animated 3D roster (6 Pokémon)
 const ANIMATED_ROSTER = [
@@ -46,6 +47,18 @@ let lockCountdown = 0;
 let lockInterval = null;
 let breakCamActive = false;
 let breakCamIndex = 0;
+
+// Camera shake state driven by bespoke move VFX (Earthquake, Flare Blitz, Outrage, etc.)
+let shakeTime = 0;
+let shakeDuration = 0;
+let shakeMagnitude = 0;
+const moveVfx = createMoveVfxSystem(scene, camera, (mag, dur) => {
+  if (mag >= shakeMagnitude || shakeTime <= 0) {
+    shakeMagnitude = mag;
+    shakeDuration = dur;
+    shakeTime = dur;
+  }
+});
 
 // Cinematic camera shots cycled during the 4-second breaks
 const BREAK_CAMERA_SHOTS = [
@@ -737,7 +750,8 @@ function performAttack(attackerSide, move, onDone) {
   showToast(`${attacker.name} used ${move.name}!`);
   playMoveSfx();
 
-  spawnParticleBurst(slots[attackerSide].pos, slots[defenderSide].pos, TYPE_COLORS[move.type] || "#38bdf8", () => {
+  const moveSlug = move.slug || String(move.name || "").toLowerCase().replace(/\s+/g, "-");
+  moveVfx.playMove(moveSlug, slots[attackerSide].pos, slots[defenderSide].pos, TYPE_COLORS[move.type] || "#38bdf8", () => {
     playDamageSfx(mult);
     if (dmg > 0) slots[defenderSide].hitTimer = 0.28;
     defender.hp = Math.max(0, defender.hp - dmg);
@@ -988,6 +1002,17 @@ function animate() {
     camera.position.lerp(FIXED_CAM_POS, 0.08);
     camera.lookAt(FIXED_CAM_LOOK);
   }
+
+  // Apply realistic camera shake from heavy moves like Earthquake & Flare Blitz
+  if (shakeTime > 0) {
+    shakeTime = Math.max(0, shakeTime - dt);
+    const falloff = shakeDuration > 0 ? shakeTime / shakeDuration : 0;
+    const amp = shakeMagnitude * falloff;
+    camera.position.x += (Math.random() - 0.5) * amp;
+    camera.position.y += (Math.random() - 0.5) * amp;
+  }
+
+  moveVfx.update(dt, t);
 
   // Stadium & starry sky idle animations
   ledBannerTex.offset.x = t * 0.06;
