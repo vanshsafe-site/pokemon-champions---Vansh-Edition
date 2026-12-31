@@ -50,44 +50,50 @@ html, body, #app {
 .icon-pill:hover { border-color: #bef264; color: #bef264; }
 .icon-pill.lg { padding: 12px 24px; font-size: 15px; }
 
-/* Home Screen */
+/* Home Screen (scrollable on both PC & mobile — never clips top or bottom) */
 .home-screen {
   position: absolute;
   inset: 0;
   z-index: 40;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: max(18px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(26px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   background: radial-gradient(circle at 50% 35%, rgba(30, 27, 75, 0.78), rgba(4, 7, 18, 0.94));
   backdrop-filter: blur(10px);
 }
 .home-screen.hidden { display: none; }
 
 .home-inner {
-  width: min(760px, 92vw);
+  width: min(820px, 100%);
+  margin: auto;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
 }
 
 .home-badge {
   font-family: "Asap Condensed", sans-serif;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.12em;
   color: #090d16;
   background: linear-gradient(135deg, #bef264, #38bdf8);
-  padding: 5px 16px;
+  padding: 4px 14px;
   border-radius: 999px;
 }
 
 .home-title {
   font-family: "Asap Condensed", sans-serif;
-  font-size: 46px;
+  font-size: clamp(28px, 4.5vw, 40px);
   font-weight: 700;
   font-style: italic;
+  line-height: 1.05;
   text-shadow: 0 4px 24px rgba(56, 189, 248, 0.45);
 }
 
@@ -288,13 +294,15 @@ html, body, #app {
 
 .home-grid {
   width: 100%;
-  max-height: 44vh;
+  max-height: clamp(190px, 34vh, 330px);
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   padding: 6px 8px 6px 4px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
   gap: 10px;
-  margin: 4px 0 8px;
+  margin: 2px 0 4px;
   scrollbar-width: thin;
   scrollbar-color: rgba(190, 242, 100, 0.5) transparent;
 }
