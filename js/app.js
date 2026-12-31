@@ -2008,6 +2008,34 @@ document.getElementById("btn-music").addEventListener("click", (e) => {
   e.currentTarget.textContent = on ? "Music: ON" : "Music: OFF";
 });
 
+const fullscreenButtons = document.querySelectorAll(".desktop-fullscreen-control");
+function updateFullscreenButton() {
+  const isFullscreen = Boolean(document.fullscreenElement);
+  fullscreenButtons.forEach((button) => {
+    button.textContent = isFullscreen ? "Exit Fullscreen" : "Fullscreen";
+    button.setAttribute("aria-label", isFullscreen ? "Exit fullscreen" : "Enter fullscreen");
+    button.setAttribute("aria-pressed", String(isFullscreen));
+  });
+}
+fullscreenButtons.forEach((button) => button.addEventListener("click", async () => {
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+    } else {
+      await document.documentElement.requestFullscreen();
+    }
+  } catch (error) {
+    console.error("Unable to change fullscreen mode:", error);
+  }
+}));
+document.addEventListener("fullscreenchange", updateFullscreenButton);
+if (!document.documentElement.requestFullscreen || !document.exitFullscreen) {
+  fullscreenButtons.forEach((button) => {
+    button.disabled = true;
+    button.title = "Fullscreen is not supported by this browser";
+  });
+}
+
 const isMobileDevice = () =>
   window.matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 

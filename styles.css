@@ -35,6 +35,16 @@ html, body, #app {
   gap: 8px;
 }
 
+@media (pointer: coarse) {
+  .desktop-fullscreen-control { display: none; }
+}
+.home-fullscreen-control {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
+  z-index: 1;
+}
+
 .icon-pill {
   appearance: none;
   border: 1px solid rgba(255, 255, 255, 0.28);
