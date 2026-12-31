@@ -801,5 +801,5 @@ export function createMoveVfxSystem(scene, camera, onShake) {
     }
   }
 
-  return { play, update };
+  return { play: playMove, update };
 }
