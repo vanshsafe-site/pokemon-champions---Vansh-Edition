@@ -845,10 +845,8 @@ function startBattle(playerName, foeName) {
   startMusic();
   document.getElementById("btn-music").textContent = "Music: ON";
 
-  // Attempt landscape lock on supported mobile browsers
-  if (screen.orientation && screen.orientation.lock) {
-    screen.orientation.lock("landscape").catch(() => {});
-  }
+  // Force fullscreen + landscape lock on supported mobile browsers
+  forceMobileFullscreen();
 
   // 1 in 10 shiny chance for each Pokemon
   const playerShiny = Math.random() < 0.1;
@@ -907,9 +905,33 @@ document.getElementById("btn-music").addEventListener("click", (e) => {
   e.currentTarget.textContent = on ? "Music: ON" : "Music: OFF";
 });
 
-const drawer = document.getElementById("showdown-drawer");
-document.getElementById("btn-showdown").addEventListener("click", () => drawer.classList.toggle("hidden"));
-document.getElementById("btn-close-showdown").addEventListener("click", () => drawer.classList.add("hidden"));
+const isMobileDevice = () =>
+  window.matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+function forceMobileFullscreen() {
+  if (!isMobileDevice()) return;
+  const el = document.documentElement;
+  const isFs = document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement;
+  if (!isFs) {
+    const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+    if (req) {
+      Promise.resolve(req.call(el)).then(() => {
+        if (screen.orientation && screen.orientation.lock) {
+          screen.orientation.lock("landscape").catch(() => {});
+        }
+      }).catch(() => {});
+    }
+  } else if (screen.orientation && screen.orientation.lock) {
+    screen.orientation.lock("landscape").catch(() => {});
+  }
+}
+
+// Re-enter fullscreen on mobile touch if the user isn't currently fullscreen
+document.addEventListener("pointerdown", () => {
+  if (isMobileDevice() && !document.fullscreenElement && !document.webkitFullscreenElement) {
+    forceMobileFullscreen();
+  }
+}, { passive: true });
 
 buildHomeGrid();
 

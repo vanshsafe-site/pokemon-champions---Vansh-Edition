@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Pokémon Champions 3D — Free 1v1 Battle Simulator | Vansh Edition</title>
   <meta name="description" content="Play Pokémon Champions 3D (Vansh Edition) free in your browser. Battle in a 360° starry 3D stadium with real animated 3D Pokémon models, Pokéball throw & recall animations, signature moves, STAB & type effectiveness, and 1-in-10 shiny encounters." />
-  <meta name="keywords" content="Pokemon Champions 3D, Pokemon 3D battle simulator, Pokemon 1v1 online, Three.js Pokemon game, Pokemon Showdown 3D, Greninja, Charizard, Pikachu, Dragonite, Scizor, Infernape, Vansh Edition" />
+  <meta name="keywords" content="Pokemon Champions 3D, Pokemon 3D battle simulator, Pokemon 1v1 online, Three.js Pokemon game, Greninja, Charizard, Pikachu, Dragonite, Scizor, Infernape, Vansh Edition" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="author" content="Vansh" />
   <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#040712" />
@@ -102,7 +105,6 @@
     <div class="top-left-controls">
       <button id="btn-music" class="icon-pill" title="Toggle Battle Music">Music: OFF</button>
       <button id="btn-home" class="icon-pill" title="Return to Pokémon Select">Home</button>
-      <button id="btn-showdown" class="icon-pill" title="Open Pokémon Showdown">Showdown</button>
     </div>
 
     <!-- Opponent Card (Top-Right) -->
@@ -152,14 +154,6 @@
       </div>
     </div>
 
-    <!-- Docked Pokémon Showdown Iframe Drawer -->
-    <aside id="showdown-drawer" class="showdown-drawer hidden">
-      <div class="drawer-header">
-        <span>Pokémon Showdown</span>
-        <button id="btn-close-showdown" class="icon-pill">Close</button>
-      </div>
-      <iframe id="showdown-frame" src="https://play.pokemonshowdown.com/" allow="clipboard-read; clipboard-write"></iframe>
-    </aside>
   </div>
 
   <script type="module" src="./js/app.js"></script>

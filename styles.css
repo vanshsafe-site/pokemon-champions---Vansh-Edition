@@ -359,24 +359,6 @@ html, body, #app {
   to   { transform: rotate(-5deg) scaleX(1);   opacity: 1; }
 }
 
-.showdown-drawer {
-  position: absolute;
-  top: 56px;
-  left: 16px;
-  bottom: 16px;
-  width: min(520px, 46vw);
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  border-radius: 14px;
-  overflow: hidden;
-  background: #0f172a;
-  border: 1px solid rgba(56, 189, 248, 0.5);
-}
-.showdown-drawer.hidden { display: none; }
-.drawer-header { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: #1e293b; font-size: 13px; font-weight: 700; }
-#showdown-frame { flex: 1; width: 100%; border: none; background: #fff; }
-
 /* Force Landscape Overlay (shown only on portrait mobile screens) */
 .rotate-overlay {
   display: none;
